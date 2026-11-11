@@ -42,7 +42,7 @@ function events.summary(view)
     return table.concat({
         'Momentum - ' .. (event.name or names[event.kind] or 'Battlefield run'),
         'Status: ' .. (event.status or 'Not observed') .. ' | Time spent: ' .. time(event.elapsed),
-        'Time left: ' .. (event.time_estimated and '~' or '') .. readouts.countdown(event.remaining),
+        'Time left: ' .. (event.time_estimated and event.remaining and '~' or '') .. readouts.countdown(event.remaining),
         'Objective: ' .. (event.objective or 'Progress not observed'),
         'Drops found: ' .. num(count_items(event.drops)) .. ' | Received: ' .. num(count_items(event.received)),
         'EXP received: ' .. num(event.exp) .. ' | LP received: ' .. num(event.lp) .. ' | Assault points: ' .. num(event.points),

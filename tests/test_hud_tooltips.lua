@@ -183,6 +183,15 @@ settings.events.active_kind, settings.display.enabled.event_time = 'limbus', fal
 title, value, help = hud._tooltip(settings, view, 'progress');
 check(title == 'Assault or battlefield time left' and value == '~18:44', 'A fill-only Limbus bar explains its estimated time even when that readout is disabled.');
 check(help:find('Session pause and reset leave this running', 1, true), 'Event fill help preserves timer behavior without EXP data.');
+view.events.time_limit, view.events.duration, view.events.remaining = nil, 1800, 900;
+settings.display.show_fill, settings.style.fill_style = true, 'full';
+frame();
+local filled = false;
+for _, call in ipairs(MOCK.imgui_calls) do
+    if call[1] == 'draw:AddRectFilled' and call[3][1] - call[2][1] == settings.bar.width / 2 then filled = true; end
+end
+check(filled, 'An observed countdown fills the bar using the known route duration.');
+settings.style.fill_style = 'rail';
 view.events.remaining = nil;
 title, value = hud._tooltip(settings, view, 'progress');
 check(value == '--', 'A fill-only event bar never substitutes EXP progress for an unknown deadline.');

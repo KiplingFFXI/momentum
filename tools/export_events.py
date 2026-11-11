@@ -9,10 +9,16 @@ import re
 from export_dynamis import Source, data_roots, lua, merge_patch, table_after, without_comments
 
 
-PINNED_REF = 'ed41f351f63b24e015059c5a58f1c29eb3f198ac'
+PINNED_REF = '978502097031e587dbc618392cc8b868e3cbe3ab'
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'momentum/data/event_rules.lua'
-ASSAULTS = ('leujaoam_cleansing', 'imperial_agent_rescue', 'excavation_duty', 'seagull_grounded', 'golden_salvage')
+ASSAULT_ENTRANCES = {
+    'leujaoam_cleansing': ('Caedarva_Mire', '_272'),
+    'imperial_agent_rescue': ('Bhaflau_Thickets', '_1g2'),
+    'excavation_duty': ('Mount_Zhayolm', '_1p3'),
+    'seagull_grounded': ('Caedarva_Mire', '_273'),
+    'golden_salvage': ('Arrapago_Reef', '_jic'),
+}
 ENM_KEYS = {
     'CENSER_OF_ABANDONMENT': (1, 'Spire of Holla', '[ENM]abandonmentTimer'),
     'CENSER_OF_ANTIPATHY': (2, 'Spire of Dem', '[ENM]antipathyTimer'),
@@ -310,21 +316,40 @@ def build(source):
             if battle['kind'] == 'limbus':
                 limbus_objectives(source, battle, zone)
 
-    assault_missions = {}
+    assault_missions, assault_entrances = {}, {}
     instances = source.read('sql/instance_list.sql')
-    instance_times = {int(iid): int(minutes) * 60 for iid, minutes in re.findall(r"VALUES\s*\((\d+),'[^']+',\d+,\d+,NULL,\s*(\d+),", instances)}
-    for path in sorted(path for path in source.paths if path.startswith('scripts/assaults/') and path.endswith('.lua') and path.rsplit('/', 1)[1][:-4] in ASSAULTS):
+    instance_rows = {int(iid): (int(zone), int(entrance), int(minutes) * 60)
+                     for iid, zone, entrance, minutes in re.findall(r"VALUES\s*\((\d+),'[^']+',(\d+),(\d+),NULL,\s*(\d+),", instances)}
+    for path in sorted(path for path in source.paths if path.startswith('scripts/assaults/') and path.endswith('.lua') and path.rsplit('/', 1)[1][:-4] in ASSAULT_ENTRANCES):
         raw = source.read(path)
         text = without_comments(raw)
         config = table_after(text.replace(':new(', ' = ', 1), r'InstanceAssault')
         zid = enum_field(config, 'zoneID', zones, 'xi.zone')
         mid = enum_field(config, 'assaultID', mission_ids, 'xi.assault.mission')
+        iid = enum_field(config, 'instanceID', instance_ids, 'xi.assault.instance')
         folder = path.split('/')[2]
+        slug = path.rsplit('/', 1)[1][:-4]
+        origin, seal = ASSAULT_ENTRANCES[slug]
+        destination, origin_id, time_limit = instance_rows[iid]
+        if destination != zid or origin_id != zones[origin.upper()]:
+            raise ValueError('Assault entrance zone mismatch: ' + slug)
+        seal_script = without_comments(source.read(f'scripts/zones/{origin}/npcs/{seal}.lua'))
+        if f'xi.assault.onRunicTrigger(player, npc, xi.zone.{folder.upper()})' not in seal_script:
+            raise ValueError('Assault Runic Seal route changed: ' + slug)
+        npcs = dataset(source, roots, 'zones/' + origin.lower() + '/npcs').get('npcs', {})
+        seals = [npc_id & 0xFFF for npc_id, row in npcs.items() if row.get('script') == seal]
+        if not seals:
+            raise ValueError('Missing Assault Runic Seal: ' + slug)
+        routes = assault_entrances.setdefault(origin_id, {})
+        for index in seals:
+            if index in routes and routes[index] != mid:
+                raise ValueError('Conflicting Assault Runic Seal: ' + slug)
+            routes[index] = mid
         objective = re.search(r'-- Objective:\s*([^\r\n]+)', raw)
-        mission = {'id': mid, 'index': mid, 'instance': enum_field(config, 'instanceID', instance_ids, 'xi.assault.instance'),
-                   'zone': zid, 'name': pretty(path.rsplit('/', 1)[1][:-4]), 'kind': 'assault',
+        mission = {'id': mid, 'index': mid, 'instance': iid,
+                   'zone': zid, 'name': pretty(slug), 'kind': 'assault',
                    'area': enum_field(config, 'assaultArea', area_ids, 'xi.assault.assaultArea'),
-                   'time_limit': instance_times[enum_field(config, 'instanceID', instance_ids, 'xi.assault.instance')], 'level_cap': 0, 'max_players': 6,
+                   'time_limit': time_limit, 'level_cap': 0, 'max_players': 6,
                    'suggested_level': integer(config, 'suggestedLevel'),
                    'key_items': [enum_field(config, 'requiredOrders', key_items, 'xi.keyItem')],
                    'base_points': integer(config, 'basePoints'), 'loot': loot(text), 'source': path,
@@ -423,9 +448,13 @@ def build(source):
                         item_obtained=port_text['ITEM_OBTAINED'],
                         item_obtained_count=port_text['ITEM_OBTAINED'] + int(quantity_message[1]),
                         inventory_full=port_text['ITEM_CANNOT_BE_OBTAINED'])
-    for path in ('src/map/packets/s2c/0x032_event.h', 'src/map/packets/c2s/0x05b_eventend.h'):
+    for path in ('src/map/packets/s2c/0x032_event.h', 'src/map/packets/c2s/0x05b_eventend.h',
+                 'src/map/packets/s2c/0x0bf_registration.h', 'src/map/packets/s2c/0x0bf_registration.cpp',
+                 'src/map/packets/s2c/0x00b_logout.h', 'src/map/instance.cpp', 'src/map/zone_instance.cpp',
+                 'src/map/data/datasets/zones/npcs/dataset.cpp', 'scripts/globals/instance.lua'):
         source.read(path)
     result = {'source_ref': source.ref, 'areas': areas, 'assault_missions': assault_missions,
+              'assault_entrances': assault_entrances,
               'enm_groups': enm_groups, 'enm_npcs': enm_npcs, 'cooldowns': cooldowns, 'orbs': orbs, 'items': item_catalog,
               'seal_items': seal_items, 'seal_retrieval': seal_retrieval,
               'key_items': {key: key_items[key] for key in sorted(set(ENM_KEYS) | {'COSMO_CLEANSE', 'RED_CARD', 'BLACK_CARD', 'WHITE_CARD', 'IMPERIAL_ARMY_ID_TAG'}) if key in key_items},

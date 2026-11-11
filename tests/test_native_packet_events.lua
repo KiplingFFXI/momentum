@@ -79,6 +79,34 @@ eq(kind, 'timer', 'Event modes decode native countdown updates');
 eq(value.seconds, 900, 'Native event countdown stays exact');
 
 local rules = require('data.event_rules');
+local assault = require('core.events').new();
+local utc = 1800000000;
+local assault_source = events.new(assault, { memory = {}, clock = function() return utc; end });
+local assault_settings = { events = { enabled = true } };
+assault_source:context(1001, 63, 0, assault_settings, true);
+assault_source:packet(native(packet(0x02A, 28, { { 4, 4, 1001 }, { 8, 4, 21 },
+    { 26, 2, 7387 } })), 0, assault_settings);
+assault_source:packet(native(packet(0x02A, 28, { { 4, 4, 1001 }, { 8, 4, 30 },
+    { 26, 2, 7427 } })), 0, assault_settings);
+eq(assault.current.name, 'Excavation Duty', 'Assault entry identifies the mission');
+eq(assault:view(0, utc, assault_settings).remaining, nil, 'An advertised mission limit leaves remaining time unknown');
+local function recast(seconds, now)
+    assault_source:packet(native(packet(0x029, 28, { { 4, 4, 1001 }, { 8, 4, 1001 },
+        { 24, 2, 88 } })), now, assault_settings);
+    assault_source:packet(native(packet(0x029, 28, { { 4, 4, 1001 }, { 8, 4, 1001 }, { 12, 4, seconds },
+        { 24, 2, 202 } })), now, assault_settings);
+end
+recast(24, 0);
+utc = utc + 25;
+eq(assault:view(25, utc, assault_settings).remaining, nil, 'A job ability recast cannot seed a bogus expired Assault countdown');
+assault_source:packet(native(packet(0x02A, 28, { { 4, 4, 1001 }, { 8, 4, 10 },
+    { 26, 2, 7432 } })), 25, assault_settings);
+eq(assault:view(25, utc, assault_settings).remaining, 600, 'Lebros Cavern remaining-time message seeds the Assault countdown');
+eq(assault:view(25, utc, assault_settings).time_estimated, true, 'Assault warning time remains marked estimated');
+utc = utc + 20;
+recast(0, 45);
+eq(assault:view(45, utc, assault_settings).remaining, 580, 'A job ability recast cannot replace a running Assault countdown');
+
 local shami, orb = rules.npcs.shami, rules.orbs[1131];
 local core = require('core.events').new();
 local source = events.new(core, { memory = {}, clock = function() return 1800000000; end });

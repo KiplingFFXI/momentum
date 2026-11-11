@@ -8,7 +8,7 @@ import re
 from export_dynamis import Source, data_roots, merged_dataset
 
 
-PINNED_REF = "ed41f351f63b24e015059c5a58f1c29eb3f198ac"
+PINNED_REF = "978502097031e587dbc618392cc8b868e3cbe3ab"
 SOURCES = (
     "modules/era/lua/globals/toau_experience_points.lua",
     "scripts/globals/experience_points.lua",

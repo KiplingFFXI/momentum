@@ -203,7 +203,8 @@ local function paint(settings, view, rect, sample, mouse_x, mouse_y)
         end
         if settings.events and settings.events.active_kind then
             local event = view.events or {};
-            percent = event.active and event.time_limit and event.time_limit > 0 and event.remaining and event.remaining / event.time_limit or nil;
+            local duration = event.time_limit or event.duration;
+            percent = event.active and duration and duration > 0 and event.remaining and event.remaining / duration or nil;
             merit_fill = false;
         end
         if percent then

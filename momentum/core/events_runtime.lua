@@ -45,7 +45,15 @@ end
 
 function methods:save(now, force)
     if not self.id or self.blocked then return self.saved_error == nil, self.saved_error; end
-    if self.core.revision == self.saved_revision then return true; end
+    local utc;
+    if self.core.revision == self.saved_revision then
+        local run = self.core.current;
+        if not force or not run or run.finished_at then return true; end
+        utc = self.observer:utc(now);
+        local saved_at = self.disk and self.disk.saved_at;
+        -- Keep quiet runs fresh for reload without adding periodic writes.
+        if type(saved_at) ~= 'number' or utc - saved_at < 60 or (run.ends_at and run.ends_at <= utc) then return true; end
+    end
     if not force and self.save_at and now >= self.save_at and now - self.save_at < 30 then return true; end
     self.save_at = now;
     local data, problem = store.read(self.path);
@@ -55,7 +63,7 @@ function methods:save(now, force)
         return false, self.saved_error;
     end
     ashita.fs.create_dir(self.folder);
-    local payload = self.core:export(self.observer:utc(now));
+    local payload = self.core:export(utc or self.observer:utc(now));
     local ok, encoded;
     ok, problem, encoded = store.write(self.path, payload);
     if ok then self.disk, self.saved_revision, self.saved_error = json.decode(encoded or json.encode(payload)), self.core.revision, nil;

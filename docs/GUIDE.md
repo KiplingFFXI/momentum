@@ -239,7 +239,11 @@ Assault currently covers Phoenix's five Private Second Class missions. The objec
 
 Limbus covers the fourteen legacy routes. Its readings include the route, last identified floor and objectives, time extensions, Ancient Beastcoins, upgrade materials, chips, and trophy drops. Your observed position or a known enemy death can identify a floor; the reading may lag behind after moving. Using a vortex alone does not confirm the next floor. Coins found in the pool and coins awarded to you are separate totals. Carried coins and coins stored with Sagheera are separate again. Hidden random targets, unopened chest contents, and unobserved progress stay unknown.
 
-BCNM, KSNM, and ENM use the normal battlefield countdown when it is observed. This includes the remaining duration, rather than restarting from the full advertised time limit. After a missed entry or reload, a validated saved timer may be restored; otherwise time stays unknown until a usable update arrives. Normal remaining-time messages can supply an estimate, marked with `~`. Assault and Limbus wait for one of these remaining-time updates when no native countdown is available. Their advertised full time limit alone does not start a timer, because it can appear when joining an existing run.
+BCNM, KSNM, and ENM use the remaining duration from the native battlefield countdown. After a missed entry or reload, a validated saved timer may be restored. Otherwise time stays unknown until a native update arrives.
+
+Assault starts an estimated countdown marked with `~` when Momentum sees successful Runic Seal registration followed by the matching mission entry. It counts the time spent in the entrance cutscene and adjusts to later remaining-time warnings. If Momentum is still starting or misses registration, Assault uses a valid saved timer or waits for a warning. The countdown keeps running after the Rune of Release is ready and clears when the run ends.
+
+Limbus waits for a zone-specific remaining-time notice, such as one from opening a gate or using a time crate. A route that sends neither may show `--` for the whole run.
 
 An active event layout uses its countdown for the bar's time fill. With bar text hidden, hover the bar to read the time and its explanation. Estimates still use `~`, and missing time stays `--`.
 
@@ -249,7 +253,7 @@ Stored currency and seal balances are **last observed** values from ordinary gam
 
 **Stored Beastmen's Seals** and **Stored Kindred's Seals** show your last confirmed balances with Shami. Talking to him or depositing seals reads the totals from his normal dialogue. Buying an orb or withdrawing seals changes the stored total only after the game confirms you received the item. Cancelling or a failed transaction leaves it alone. The separate **Beastmen's Seals in Inventory** and **Kindred's Seals in Inventory** readouts count only the Inventory bag, excluding other bags and seals held by Shami. An unknown balance stays `--`; a confirmed empty balance shows `0`.
 
-New alert choices are under **Alerts > Assault and battlefields**. Time, objective, result, extension, wanted-drop, and cooldown notices are optional and start off. Choose items under **Events > Wanted event drops** for **Wanted Assault or battlefield drop**. Loading, restoring old state, or enabling an alert does not replay earlier milestones. The existing mute and sound settings apply.
+Alert choices are under **Alerts > Assault and battlefields**. **Assault or battlefield time running low** can warn when a known countdown crosses the selected time, including after a reload. Time, objective, result, extension, wanted-drop, and cooldown notices are optional and start off. Choose items under **Events > Wanted event drops** for **Wanted Assault or battlefield drop**. Loading, restoring old state, or enabling an alert does not replay earlier milestones. The existing mute and sound settings apply.
 
 EXP session reset and pause leave event time, objectives, drops, and entry-item timers running. A layout change does not start, finish, or reset a run. Event history is kept per character, saved when changed at intervals and on normal unload, with incomplete runs marked accordingly.
 

@@ -61,7 +61,8 @@ Phoenix Assault and battlefields
 --------------------------------
 
 export_events.py writes momentum/data/event_rules.lua from one pinned Phoenix
-Git revision. It reads the supported Assault missions, legacy Limbus routes,
+Git revision. It reads the supported Assault missions and their Runic Seal
+routes, legacy Limbus routes,
 BCNM/KSNM/ENM definitions, objectives, entry items, seals, drops, messages, and
 entry cooldowns. Applicable loaded era and Phoenix overlays are included.
 The output records the revision and input hashes. Source assumptions that need
@@ -88,7 +89,7 @@ Shami event fields and orb costs are source-derived; the client observer still
 waits for a successful normal transaction before changing a stored seal total.
 
 All three exporters are pinned to Phoenix live commit
-ed41f351f63b24e015059c5a58f1c29eb3f198ac, reviewed October 30, 2026. Each generated
+978502097031e587dbc618392cc8b868e3cbe3ab, reviewed November 10, 2026. Each generated
 bundle records that revision and the hashes of its source inputs. A passing
 --check confirms that recorded source, not that Phoenix live has not changed.
 

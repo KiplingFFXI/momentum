@@ -6,9 +6,10 @@ local client = {};
 local methods = {};
 methods.__index = methods;
 local EPOCH = 1009810800;
+local ASSAULT_ENTRY_WINDOW = 90;
 local relevant_packets = { [0x00A] = true, [0x00B] = true, [0x00E] = true, [0x01D] = true, [0x01E] = true, [0x01F] = true,
     [0x020] = true, [0x029] = true, [0x02A] = true, [0x032] = true, [0x034] = true, [0x055] = true, [0x056] = true,
-    [0x05C] = true, [0x075] = true, [0x0D2] = true, [0x0D3] = true, [0x113] = true };
+    [0x05C] = true, [0x075] = true, [0x0BF] = true, [0x0D2] = true, [0x0D3] = true, [0x113] = true };
 local run_packets = { [0x00E] = true, [0x029] = true, [0x0D2] = true, [0x0D3] = true };
 local seal_fields = { beastmen = 'beastmen_seals', kindred = 'kindred_seals' };
 local shami_orbs = {};
@@ -32,11 +33,14 @@ end
 function client.parse(event)
     if not packets.valid(event, 4) then return nil; end
     local id, data = event.id, event.data;
+    -- Basic "Time left" also reports ability recasts. Use native timers and zone messages for events.
     if id == 0x075 and packets.valid(event, 40) then
         local duration, mode = uint(data, 12, 4), uint(data, 4, 4);
         if bit.band(uint(data, 36, 1), 1) ~= 0 and duration <= 86400 and mode == 1 then
             return 'timer', { seconds = duration };
         end
+    elseif id == 0x0BF and packets.valid(event, 28) then
+        return 'registration', { result = uint(data, 6, 2), index = uint(data, 12, 4) };
     elseif id == 0x032 and packets.valid(event, 20) then
         return 'menu', { target = uint(data, 4, 4), zone = uint(data, 10, 2), event = uint(data, 12, 2), values = {} };
     elseif id == 0x034 and packets.valid(event, 48) then
@@ -66,9 +70,6 @@ function client.parse(event)
     elseif id == 0x02A and packets.valid(event, 28) then
         return 'message', { actor = uint(data, 4, 4), message = bit.band(uint(data, 26, 2), 0x7FFF),
             first = uint(data, 8, 4), second = uint(data, 12, 4), third = uint(data, 16, 4), fourth = uint(data, 20, 4) };
-    elseif id == 0x029 and packets.valid(event, 28)
-        and bit.band(uint(data, 24, 2), 0x7FFF) == ((rules.basic_messages or {}).TIME_LEFT or 202) then
-        return 'remaining_basic', { actor = uint(data, 4, 4), target = uint(data, 8, 4), seconds = uint(data, 12, 4) };
     elseif id == 0x055 then return 'key_items', {};
     elseif id == 0x01D or id == 0x01E or id == 0x01F or id == 0x020 then return 'inventory', {}; end
     return dyna_client.parse(event);
@@ -92,12 +93,16 @@ function methods:context(id, zone, now, settings, observed)
     if type(id) ~= 'number' or id <= 0 or type(zone) ~= 'number' or zone <= 0 then return; end
     if self.id ~= id or self.zone ~= zone then
         local changed_character = self.id ~= id;
+        local entry = self.assault_entry;
+        if changed_character or not observed or not entry or entry.zone ~= zone
+            or now < entry.at or now - entry.at > ASSAULT_ENTRY_WINDOW then self.assault_entry = nil; end
         self.id, self.zone, self.menu, self.pending_timer = id, zone, nil, nil;
         self.shami_pending = nil;
         self.inventory_dirty, self.ki_dirty, self.pool_seeded = true, true, false;
         self.ki_state, self.seen, self.seen_order = changed_character and {} or self.ki_state or {}, {}, {};
     end
     local enabled = not settings.events or settings.events.enabled ~= false;
+    if not enabled then self.assault_entry = nil; end
     if self.enabled ~= nil and self.enabled ~= enabled and self.core.current then
         self.core.current.partial = true;
         self.core.pool = {};
@@ -105,7 +110,15 @@ function methods:context(id, zone, now, settings, observed)
         self.core:change();
     end
     self.enabled = enabled;
-    self.core:context(id, zone, now, self:utc(now), observed);
+    local utc = self:utc(now);
+    self.core:context(id, zone, now, utc, observed);
+    if enabled and self.core.resume and self.core.resume.zone == zone then
+        local area = rules.areas[zone];
+        if area and area.kind == 'assault' then
+            -- Restore before any entry or time notices arrive. A new registration takes priority.
+            self.core:resume_run(zone, now, utc, self.assault_entry == nil);
+        end
+    end
 end
 
 function methods:begin(index, now, partial, entered, delay)
@@ -196,11 +209,10 @@ function methods:sample(snapshot, now, settings)
         or enabled.beastcoins_carried or enabled.beastmen_carried or enabled.kindred_carried;
     if inventory_wanted then self:inventory(now); end
     self:key_items(now);
-    local area = rules.areas[self.zone];
     if self.core.resume then
         local player = call(self.memory, 'GetPlayer');
         local effects = call(player, 'GetStatusIcons') or call(player, 'GetBuffs');
-        local confirmed = area and area.kind == 'assault';
+        local confirmed = false;
         if effects then
             for slot = 0, 31 do if effects[slot] == 254 then confirmed = true; end end
         end
@@ -316,6 +328,11 @@ function methods:message(value, now, token, delay)
     if not area then return; end
     local text = area.messages or {};
     if value.actor ~= self.id and value.actor ~= 0 then return; end
+    local entry = self.assault_entry;
+    if entry and entry.zone == self.zone and value.actor == self.id and text.ASSAULT_START_OFFSET
+        and value.first == entry.mission and value.message == text.ASSAULT_START_OFFSET + entry.mission then
+        entry.started = true;
+    end
     if value.message == text.ENTERING_THE_BATTLEFIELD_FOR then
         self:begin(value.second, now, false, true, delay);
         return;
@@ -328,7 +345,14 @@ function methods:message(value, now, token, delay)
     local run = self.core.current;
     if not run then return; end
     if value.message == text.TIME_TO_COMPLETE or value.message == text.TIME_LIMIT_FOR_THIS_BATTLE_IS then
-        -- The advertised limit can be repeated for a late join. It is not time remaining.
+        if value.message == text.TIME_TO_COMPLETE and entry and entry.started and entry.mission == run.index
+            and entry.zone == run.zone and value.actor == self.id then
+            self.assault_entry = nil;
+            local elapsed, limit = now - (delay or 0) - entry.at, value.first * 60;
+            -- Registration follows instance creation. Account for the entrance cutscene and load time.
+            if elapsed >= 0 and elapsed <= ASSAULT_ENTRY_WINDOW and limit > elapsed and limit <= 86400
+                and self.core:timer(limit - elapsed, now, utc, true, true) then run.time_limit = limit; end
+        end
         return;
     elseif value.message == text.TIME_REMAINING_MINUTES or value.message == text.TIME_LEFT then
         self.core:timer(value.first * 60, now, utc, true);
@@ -352,10 +376,14 @@ end
 
 function methods:packet(event, now, settings)
     if not relevant_packets[event.id] or not self.core.current and run_packets[event.id] then return; end
-    if event.id == 0x00B and packets.valid(event, 4) then self.shami_pending, self.menu = nil, nil; return; end
+    if event.id == 0x00B and packets.valid(event, 4) then
+        self.shami_pending, self.menu = nil, nil;
+        if not packets.valid(event, 28) or event.data:byte(5) ~= 2 then self.assault_entry = nil; end
+        return;
+    end
     if event.id ~= 0x00A and event.id ~= 0x055 and event.id ~= 0x056 and event.id ~= 0x113
         and event.id ~= 0x01D and event.id ~= 0x01E and event.id ~= 0x01F and event.id ~= 0x020
-        and event.id ~= 0x032 and event.id ~= 0x034 and event.id ~= 0x05C
+        and event.id ~= 0x032 and event.id ~= 0x034 and event.id ~= 0x05C and event.id ~= 0x0BF
         and not (event.id == 0x02A and self.shami_pending) and not self.core.current and not rules.areas[self.zone] then return; end
     local kind, value = client.parse(event);
     if not kind then return; end
@@ -368,6 +396,17 @@ function methods:packet(event, now, settings)
         return;
     end
     if not self.enabled then return; end
+    if kind == 'registration' then
+        local routes = rules.assault_entrances[self.zone];
+        local mission = routes and rules.assault_missions[routes[value.index]];
+        if not mission then return; end
+        if value.result ~= 4 then self.assault_entry = nil; return; end
+        local at, entry = now - delay, self.assault_entry;
+        if not entry or entry.mission ~= mission.id or at - entry.at > ASSAULT_ENTRY_WINDOW then
+            self.assault_entry = { mission = mission.id, zone = mission.zone, at = at };
+        end
+        return;
+    end
     if kind == 'inventory' then self.inventory_dirty = true; return; end
     if kind == 'key_items' then self.ki_dirty = true; return; end
     local utc = self:utc(now);
@@ -390,8 +429,6 @@ function methods:packet(event, now, settings)
         local seconds = math.max(0, value.seconds - delay);
         if self.core.current then self.core:timer(seconds, now, utc, false);
         else self.pending_timer = { seconds = seconds, at = now }; end
-    elseif kind == 'remaining_basic' and value.actor == self.id and value.target == self.id then
-        self.core:timer(math.max(0, value.seconds - delay), now, utc, true);
     elseif kind == 'menu' then
         if value.zone ~= self.zone then return; end
         self.shami_pending = nil;

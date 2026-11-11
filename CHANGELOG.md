@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.4
+
+- Assault starts an estimated countdown when Momentum sees a successful Runic Seal registration and the matching entry. Phoenix's remaining-time notices refine the estimate.
+- Fixed job ability recast messages replacing Assault and battlefield countdowns. Limbus now needs a zone-specific time notice, so some runs may show `--` throughout.
+- Reloading during a quiet run keeps a valid countdown. An enabled warning can still fire when the timer crosses its threshold after reload. A late notice cannot restart a finished countdown.
+- The bar fills once a time notice provides a countdown and the route has a known duration. Finished event summaries show `--` for time left.
+- Refreshed the bundled Phoenix source references to the November 10 live revision.
+
+### Updating
+
+Enter `/addon unload momentum`, replace `addons/momentum/` with the release's `momentum` folder, then enter `/addon load momentum`. Keep `config/addons/momentum/` for your settings, histories, recorded cooldowns, and custom sounds.
+
 ## 1.6.3
 
 - Added **Hide while the chat log is open** under **Tracking > Visibility**. It starts off and hides the bar while you read the expanded log. The bar returns when you close it. Tracking, alerts, timers, and settings stay available.

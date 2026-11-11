@@ -133,7 +133,7 @@ end
 function methods:timer(seconds, now, utc, estimated, initial)
     if not self.current or not finite(seconds) or seconds < 0 or seconds > 86400 then return false; end
     local run = self.current;
-    if initial and run.timer_seen then return false; end
+    if run.finished_at or (initial and run.timer_seen) then return false; end
     if not run.timer_seen then run.previous_remaining = seconds; end
     run.ends_at, run.time_estimated, run.timer_seen = utc + seconds, estimated == true, true;
     if not estimated and not run.time_limit then run.time_limit = math.max(seconds, (battle(run.zone, run.index) or {}).time_limit or 0); end
@@ -394,6 +394,7 @@ function methods:take_alerts(now, utc, settings)
             and time_armed and not run.warnings.time then
             run.warnings.time = true;
             self:queue('event_time', run.name .. ': ' .. math.ceil(remaining / 60) .. ' minutes left.');
+            self:change();
         end
         run.previous_remaining = remaining;
     end
@@ -485,7 +486,7 @@ end
 function methods:resume_run(zone, now, utc, confirmed)
     local run = self.resume;
     self.resume = nil;
-    if not confirmed or not run or run.zone ~= zone or not battle(zone, run.index)
+    if self.current or not confirmed or not run or run.zone ~= zone or not battle(zone, run.index)
         or not finite(run.started_at) or run.started_at > utc or utc - run.started_at > 86400
         or type(run.loot) ~= 'table' or type(run.dead) ~= 'table' or type(run.observed_objectives) ~= 'table'
         or not integer(run.kills, 100000) or not integer(run.exp, 2147483647) or not integer(run.lp, 2147483647)
@@ -519,10 +520,13 @@ function methods:resume_run(zone, now, utc, confirmed)
     end
     local loot = {}; for id, row in pairs(run.loot) do loot[tonumber(id)] = row; end; run.loot = loot;
     run.dead = dead;
-    run.partial, run.warnings, run.last_utc = true, { time = true }, utc;
+    local warned = type(run.warnings) == 'table' and run.warnings.time == true;
+    run.partial, run.warnings, run.last_utc = true, { time = warned }, utc;
     run.wave_alive, run.waves_seen = {}, integer(run.waves_seen, 1000) and run.waves_seen or 0;
     run.wave_ended_at = nil;
-    if run.ends_at and (not finite(run.ends_at) or run.ends_at < utc or run.ends_at > utc + 86400) then run.ends_at = nil; end
+    if run.finished_at or (run.ends_at and (not finite(run.ends_at) or run.ends_at < utc or run.ends_at > utc + 86400)) then
+        run.ends_at = nil;
+    end
     run.previous_remaining = run.ends_at and math.max(0, run.ends_at - utc) or nil;
     self.current, self.pool = run, {};
     self:change();

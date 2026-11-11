@@ -29,6 +29,32 @@ local safe, alerts = pcall(restored.take_alerts, restored, 1, utc + 1, settings)
 eq(safe, true, 'Saved transient alert values cannot crash the next frame');
 eq(#alerts, 0, 'Resuming a fight does not replay a time warning');
 eq(restored:view(1, utc + 1, settings).remaining, 300, 'Resume keeps the original countdown deadline');
+local warning = events.new();
+warning:context(1001, zone, 0, utc, false);
+eq(warning:restore(saved, utc), true, 'Save above the warning threshold can be restored');
+eq(warning:resume_run(zone, 0, utc, true), true, 'Resume above threshold keeps the timer');
+eq(#warning:take_alerts(0, utc, settings), 0, 'Resuming above the threshold is quiet');
+local before_warning = warning.revision;
+local crossed = warning:take_alerts(1, utc + 1, settings)[1];
+eq(crossed and crossed.id, 'event_time', 'A future warning still fires after reload');
+eq(warning.revision > before_warning, true, 'The warning is marked for persistence');
+local warned_save = warning:export(utc + 1);
+local warned = events.new();
+warned:context(1001, zone, 1, utc + 1, false);
+eq(warned:restore(warned_save, utc + 1), true, 'Previously warned fight can be restored');
+eq(warned:resume_run(zone, 1, utc + 1, true), true, 'Previously warned fight can resume');
+warned:timer(301, 1, utc + 1, false);
+eq(#warned:take_alerts(1, utc + 1, settings), 0, 'New timing above the threshold is quiet');
+eq(#warned:take_alerts(2, utc + 2, settings), 0, 'A saved warning is not repeated after a correction');
+for _, won in ipairs({ true, false }) do
+    local ended = events.new();
+    ended:context(1001, zone, 0, utc, true);
+    ended:begin(zone, index, 0, utc, false);
+    ended:timer(900, 0, utc, true);
+    ended:outcome(won, 1, utc + 1);
+    eq(ended:timer(600, 2, utc + 2, true), false, 'Late warnings cannot restart a finished run');
+    eq(ended:view(2, utc + 2, settings).remaining, nil, 'Finished runs keep their countdown cleared');
+end
 for _, field in ipairs({ 'time_limit', 'floor' }) do
     local bad = history.copy(saved);
     bad.current[field] = {};

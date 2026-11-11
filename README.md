@@ -58,7 +58,7 @@ To track the Dedication buff, choose **Display > Add readout > Buffs > Dedicatio
 - Level Sync details and a separate Phoenix penalty calculator.
 - Dynamis time left, time extensions, currency, relic armor, observed objectives, and saved runs.
 - Time in zone and the current zone name in every mode.
-- Assault missions, observed objectives, points, stored tags, and mission clears.
+- Assault missions, an estimated countdown from observed Runic Seal entry, objectives, points, stored tags, and mission clears. [Assault tracking](docs/GUIDE.md#assault-limbus-and-battlefields).
 - Limbus routes, last identified floors, extensions, Ancient Beastcoins, materials, chips, and trophy drops.
 - BCNM, KSNM, and ENM timers, observed objectives, results, personal bests, and treasure.
 - Observed entry waits, stored seals, entry-item references, and optional local account timers. Shami's stored seal balances refresh through normal conversations and confirmed transactions, separately from seals in Inventory. Phoenix currently enforces Dynamis account-wide and Limbus per character; the Limbus account option is a shared reminder. [Cooldown rules](docs/GUIDE.md#entry-cooldowns-and-account-groups).

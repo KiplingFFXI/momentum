@@ -71,6 +71,39 @@ eq(app.view(MOCK.now).dynamis.next_entry_shared, true, 'A grouped observation is
 account.own.dynamis = nil;
 eq(app.view(MOCK.now).dynamis.next_entry_seconds, nil, 'Removing the shared observation restores unknown eligibility');
 eq(app.view(MOCK.now).dynamis.next_entry_shared, nil, 'The old shared-source label is cleared with its observation');
+
+local function enter_zone(id)
+    MOCK.player.zone = id;
+    MOCK.put(zone, 48, 2, id);
+    MOCK.put(zone, 56, 4, utc + math.floor(MOCK.now));
+    packet(0x00A, zone);
+    packet(0x061, MOCK.bytes(96));
+    MOCK.frame(0.25);
+end
+enter_zone(61);
+local registration = MOCK.bytes(28);
+MOCK.put(registration, 6, 2, 4); MOCK.put(registration, 12, 4, 469);
+local registered_at = MOCK.now;
+packet(0x0BF, registration);
+MOCK.frame(20);
+local transfer = MOCK.bytes(28);
+MOCK.put(transfer, 4, 1, 2);
+packet(0x00B, transfer);
+enter_zone(63);
+local function assault_message(id, parameter)
+    local bytes = MOCK.bytes(28);
+    MOCK.put(bytes, 4, 4, 1001); MOCK.put(bytes, 8, 4, parameter);
+    MOCK.put(bytes, 26, 2, id + 0x8000);
+    packet(0x02A, bytes);
+end
+assault_message(7387, 21);
+assault_message(7427, 30);
+eq(app.services.bar_mode('auto'), true, 'Automatic can select the newly entered Assault');
+MOCK.frame(0.25);
+local assault = app.view(MOCK.now).events;
+eq(assault.name, 'Excavation Duty', 'The full packet path identifies Excavation Duty');
+eq(assault.remaining, 1800 - (MOCK.now - registered_at), 'Assault timer is available on the first entry frame');
+eq(app.settings().events.active_kind, 'assault', 'Automatic shows the Assault layout and countdown');
 MOCK.fire('unload');
 eq(#MOCK.commands, 0, 'Tracking sends no gameplay commands');
 return { count = checks };
