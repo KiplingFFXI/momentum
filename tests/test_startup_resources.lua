@@ -119,10 +119,12 @@ equal(io_reads, reads, 'Failed cached selections do not poll the atlas');
 equal(font_checks, 4, 'Failed cached selections do not check files again');
 equal(font_loads, 3, 'Failed cached selections do not retry registration');
 local names = fonts.names();
-equal(#names, 7, 'All font choices remain in the menu');
+equal(#names, 9, 'All font choices remain in the menu');
 for index, name in ipairs({ 'Ashita', 'Segoe UI', 'Arial', 'Tahoma', 'Verdana', 'Calibri', 'Consolas' }) do
     equal(names[index], name, 'The font menu keeps its existing order');
 end
+equal(names[8], 'Original FFXI', 'The stock client face is an independent choice');
+equal(names[9], 'XI View', 'The overlay face is an independent choice');
 locked = false;
 equal(fonts.load('Calibri'), true, 'Another font can be selected later');
 equal(fonts.load('Consolas'), true, 'The final font choice can also be selected');

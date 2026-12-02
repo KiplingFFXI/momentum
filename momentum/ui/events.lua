@@ -180,7 +180,7 @@ local function cooldowns(settings, event, ui)
         row(ui, (cooldown.name or cooldown.key or 'Entry wait') .. ': '
             .. (cooldown.remaining == 0 and 'Wait ended' or (cooldown.estimated and '~' or '') .. time(cooldown.remaining)),
             (cooldown.kind == 'enm' and 'ENM key-item waits start when you obtain the key item. Fights using the same key item share this wait. '
-                or cooldown.kind == 'limbus' and 'Phoenix starts this character\'s 20-hour Limbus wait when Cosmo-Cleanse is consumed on entry. '
+                or cooldown.kind == 'limbus' and 'Phoenix starts this character\'s Limbus wait when Cosmo-Cleanse is consumed on entry. '
                 or 'This is a wait observed from normal game updates. ')
                 .. 'Last updated: ' .. observed(cooldown.observed_at) .. '.');
     end

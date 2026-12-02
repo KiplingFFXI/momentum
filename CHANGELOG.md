@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.7.0
+
+### Appearance
+
+- Added Original FFXI and XI View skins with a compact client frame and thin gauge. A missing XI View gauge falls back to the stock gauge or the regular progress line.
+- Updated the Classic FFXI palette. Your saved colors stay as they are until you select Classic FFXI again.
+- Added Original FFXI and XI View font choices for the bar and settings. **Match bar** uses the same font for both. Font and gauge artwork comes from the player's local installation.
+- Added **Sharp client text** for the Original FFXI and XI View bar fonts. It draws the original pixel letters with their built-in shadow and fits them above the progress line.
+- Put **Bar value color** and **Bar label color** beside the font settings.
+- The font controls show the size currently in use and explain any fallback. **Find settings** accepts the font and text size labels.
+- Aligned bar text and clipping to whole pixels and kept text measurement in sync with Ashita's font scaling. Settings uses its own control styling across all skins.
+
+### Fixes
+
+- Fixed generated client font loading on Windows paths with non-ASCII characters.
+- Centered bars with **Fit width to readouts** use the text size that fits in the space available next to chat.
+- **Corner roundness** works with client artwork. **Bar background opacity** leaves the progress line and border at their own opacity.
+- Reduced memory use by keeping only the client font rows Momentum uses.
+
+### Phoenix data
+
+- Updated to the November 30 Phoenix live revision. Limbus now uses the 71-hour wait from battlefield entry and reads the updated time from Sagheera. Speak to her again to refresh a timer recorded before the update.
+- Corrected the Horror Voulge entry in the Fire in the Sky loot reference.
+
+### Updating
+
+Enter `/addon unload momentum`, replace `addons/momentum/` with the release's `momentum` folder, then enter `/addon load momentum`. Keep `config/addons/momentum/` for your settings, histories, recorded cooldowns, and custom sounds.
+
 ## 1.6.4
 
 - Assault starts an estimated countdown when Momentum sees a successful Runic Seal registration and the matching entry. Phoenix's remaining-time notices refine the estimate.

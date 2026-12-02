@@ -8,7 +8,10 @@ local function alpha(value, amount)
     return { value[1], value[2], value[3], amount };
 end
 
-theme.names = { 'Phoenix', 'Classic FFXI', 'Minimal', 'High contrast', 'Ember', 'Mint', 'Lavender', 'Colorblind safe' };
+theme.names = { 'Phoenix', 'Classic FFXI', 'Original FFXI', 'XI View', 'Minimal', 'High contrast', 'Ember', 'Mint', 'Lavender', 'Colorblind safe' };
+local gauges = { ['Original FFXI'] = 'original', ['XI View'] = 'xiview' };
+
+function theme.gauge_art(name) return gauges[name]; end
 theme.WINDOW_COLORS = {
     { 'background', 'Window background' }, { 'card', 'Title and popup background' }, { 'control', 'Buttons and sliders' }, { 'hover', 'Buttons and sliders on hover' },
     { 'border', 'Window border' }, { 'text', 'Window text' }, { 'heading', 'Headings' }, { 'muted', 'Unavailable option text' },
@@ -17,7 +20,9 @@ theme.WINDOW_COLORS = {
 
 local palettes = {
     ['Phoenix'] = { '180e0e', '291c1c', '321f1f', '3a2525', 'd2abab', 'fff8f8', 'd2abab', '8a6b6b', 'c55151', 'ff8d79', '63ba8a', 0.96, 0.20 },
-    ['Classic FFXI'] = { '0b1a3d', '13275a', '1b3470', '27468c', '8ea3d6', 'ffffff', 'f2e6c4', '9fb0d8', 'e8c86a', 'ffe08a', '7ee08a', 0.94, 0.55 },
+    ['Classic FFXI'] = { '101d42', '101d42', '263763', '394b7a', '7690c2', 'ffffff', 'f3df9f', 'b8c3d5', 'e7cf85', 'fff0a8', '95ccf0', 0.94, 0.55 },
+    ['Original FFXI'] = { '1a1930', '31305a', '38375e', '494873', 'b8c3d5', 'ffffff', 'ffffff', 'b8c3d5', 'b8c3d5', 'fff0a8', 'bcdf96', 0.96, 0.45 },
+    ['XI View'] = { '1a1930', '31305a', '38375e', '494873', 'b8c3d5', 'ffffff', 'ffffff', 'b8c3d5', '95ccf0', 'fff0a8', 'bcdf96', 0.96, 0.45 },
     ['Minimal'] = { '1e1e1e', '2a2a2a', '333333', '404040', 'ffffff', 'f2f2f2', 'cfcfcf', '8c8c8c', 'd0d0d0', 'ffffff', '9be3b5', 0.96, 0.15 },
     ['High contrast'] = { '000000', '141414', '262626', '3d3d3d', 'ffffff', 'ffffff', 'ffe066', 'c8c8c8', 'ffd000', 'ffe866', '39ff14', 1, 0.70 },
     ['Ember'] = { '1a120c', '2a1d12', '3a2716', '4a321c', 'ffb070', 'fff4e8', 'ffc38a', 'a07c5c', 'e8742a', 'ffa04d', '8fcf6a', 0.96, 0.25 },
@@ -169,7 +174,14 @@ function theme.push(settings)
     for _, entry in ipairs(style_entries(settings)) do
         if entry[1] then imgui.PushStyleColor(entry[1], entry[2]); count = count + 1; end
     end
+    imgui.PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
     return count;
+end
+
+function theme.pop(colors)
+    local imgui = require('imgui');
+    imgui.PopStyleVar(1);
+    imgui.PopStyleColor(colors);
 end
 
 return theme;

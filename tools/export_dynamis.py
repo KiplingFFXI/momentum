@@ -10,7 +10,7 @@ import subprocess
 import yaml
 
 
-PINNED_REF = '978502097031e587dbc618392cc8b868e3cbe3ab'
+PINNED_REF = 'bad97fd68132cbece5083f75a51b892dc6915b28'
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'momentum/data/dynamis_rules.lua'
 ZONES = (

@@ -1,6 +1,6 @@
 addon.name = 'momentum';
 addon.author = 'Kipling';
-addon.version = '1.6.4';
+addon.version = '1.7.0';
 addon.desc = 'A compact EXP, merit, gil, inventory and event tracking bar for Phoenix.';
 
 local flush_commands;
@@ -36,6 +36,9 @@ local modes = require('ui.modes');
 local food = require('core.food').new();
 local sound = require('core.sound');
 local fonts = require('ui.fonts');
+local client_assets = require('ui.client_assets');
+local bitmap_text = require('ui.bitmap_text');
+local theme = require('ui.theme');
 local hud = require('ui.hud');
 local layout = require('ui.layout');
 local window = require('ui.settings_window');
@@ -747,7 +750,7 @@ local function prepare_resources(seed_only)
         end
         if seed_only then return false; end
         if not state.startup_task then
-            if not fonts.load(state.settings.style.font) then return false; end
+            if not fonts.load_selected(state.settings.style, folder) then return false; end
             state.startup_task = coroutine.create(function()
                 coroutine.yield();
                 job_icons.prepare();
@@ -786,8 +789,21 @@ ashita.events.register('load', 'momentum_load', initialize_resources);
 -- Load a selected font before the next UI frame starts.
 ashita.events.register('d3d_beginscene', 'momentum_startup', function(rendering_back_buffer)
     if state.startup_stopped or rendering_back_buffer ~= true then return; end
-    if state.resources_ready then fonts.load(state.settings.style.font);
-    else prepare_resources(); end
+    if not state.resources_ready then prepare_resources(); return; end
+    local style = state.settings.style;
+    local gauge_art = theme.gauge_art(style.preset);
+    local bitmap = style.sharp_client_text and state.settings.display.show_text and fonts.is_client(style.font);
+    if fonts.load_selected(style, folder) and (gauge_art or bitmap) then
+        client_assets.check_device();
+        if gauge_art then
+            client_assets.prepare('frame');
+            if style.fill_style == 'rail' and state.settings.display.show_fill then
+                client_assets.prepare(gauge_art);
+                if gauge_art == 'xiview' and not client_assets.texture('xiview', 'gauge') then client_assets.prepare('original'); end
+            end
+        end
+        if bitmap then bitmap_text.prepare(style.font); end
+    end
 end);
 
 ashita.events.register('packet_in', 'momentum_packets', function(event)
@@ -1068,6 +1084,7 @@ ashita.events.register('unload', 'momentum_unload', function()
     if not saved then events:report(issue); end
     sound.close(true);
     storage:reset();
+    client_assets.clear();
     job_icons.destroy();
 end);
 settings.register('settings', 'momentum_settings', function(loaded)

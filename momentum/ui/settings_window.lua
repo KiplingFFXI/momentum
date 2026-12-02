@@ -5,6 +5,7 @@ local layout = require('ui.layout');
 local readouts = require('ui.readouts');
 local theme = require('ui.theme');
 local fonts = require('ui.fonts');
+local client_skin = require('ui.client_skin');
 local hud = require('ui.hud');
 local details = require('ui.details');
 local dynamis = require('ui.dynamis');
@@ -74,10 +75,11 @@ local tips = {
     ['Session EXP target'] = 'Set how much EXP you want to earn this session.',
     ['Merit points to earn'] = 'Set how many merit points you want to earn this session. Spending them does not reduce your count. LP you already had counts toward the next merit point.',
     ['Target EXP buffer'] = 'Set the EXP buffer you want to keep at your current level.',
-    ['Skin'] = 'Choose a color theme. Your readouts, labels, order, and position stay the same.',
-    ['Font'] = 'Choose the font for the bar and settings window.',
+    ['Skin'] = 'Choose a look for Momentum. Original FFXI and XI View use artwork from your installation when it is available.',
+    ['Bar font'] = 'Choose the font for your bar. Original FFXI uses the base game lettering. XI View uses your installed XI View font.',
+    ['Settings font'] = 'Choose a font for settings and tooltips. Match bar uses your bar font here too.',
     ['Bar text size'] = 'Set the size of the text on your bar. Increase Bar height if it needs more room.',
-    ['Settings text size'] = 'Set the text size in settings. Bar text keeps its own size.',
+    ['Settings text size'] = 'Set the size of settings text. Original FFXI and XI View use the closest multiple of 16 pixels to keep their letters sharp.',
     ['Bar background opacity'] = 'Set how solid the bar background looks. Lower values let more of the game show through.',
     ['Corner roundness'] = 'Round the ends of the bar, or use zero for square corners.',
     ['Progress style'] = 'Show progress as a thin line or a fill behind the text. Event layouts use the time left when it is known.',
@@ -245,10 +247,10 @@ local function button_row(buttons)
     end
 end
 
-local function color(table_, key, title)
+local function color(table_, key, title, explanation)
     local value = table_[key];
     if imgui.ColorEdit4(title, value, bit.bor(ImGuiColorEditFlags_NoInputs, ImGuiColorEditFlags_AlphaBar)) then pending = true; end
-    help('Choose a color and transparency for ' .. title:lower() .. '. Applying a skin restores its colors.');
+    help(explanation or ('Choose a color and transparency for ' .. title:lower() .. '. Applying a skin restores its colors.'));
 end
 
 local controls = { note = note, tip = tip, help = help, section = section, heading = heading, checkbox = checkbox, slider = slider,
@@ -577,7 +579,10 @@ local function display_page(settings, services)
             pending = true;
         end
         help('Choose a color just for this value. Turn this off to use the skin color again.');
-        if custom[1] then color(settings.display.colors, selected, 'Value color'); end
+        if custom[1] then
+            color(settings.display.colors, selected, 'Value color',
+                'Set this value\'s color and transparency. Your choice stays with this readout when you switch skins.');
+        end
         if selected == 'chain_time' then
             color(settings.style.colors, 'chain_ending', 'Below 10 seconds');
             note('Below 10 seconds, this warning color replaces the normal countdown color.');
@@ -676,13 +681,38 @@ local function tracking_page(settings, view, services)
     end
 end
 
-local function appearance_page(settings)
+local function appearance_page(settings, bar_font, window_font)
     if section('Skin and text', 'Choose a skin and adjust the bar or settings text. Your readout order and position stay as they are.', true) then
         combo('Skin', theme.current(settings) or ('Custom (' .. settings.style.preset .. ')'), theme.names,
             function(name) theme.apply(settings, name); pending = true; end);
-        pick(settings.style, 'font', 'Font', fonts.names());
+        pick(settings.style, 'font', 'Bar font', fonts.names());
         slider(settings.style, 'font_size', 'Bar text size', 8, 48);
+        if fonts.is_client(settings.style.font) then
+            checkbox(settings.style, 'sharp_client_text', 'Sharp client text',
+                'Draw the game\'s lettering directly on the bar. Text fits the space above the progress line and uses whole 16-pixel sizes when there is room.');
+        end
+        pick(settings.style, 'window_font', 'Settings font', fonts.window_names());
         slider(settings.window, 'font_size', 'Settings text size', 12, 28);
+        color(settings.style.colors, 'text', 'Bar value color',
+            'Set the color of values like your EXP, gil, and time left. EXP chains and readouts with their own value color use those choices instead.');
+        color(settings.style.colors, 'label', 'Bar label color',
+            'Set the color of labels like EXP/HR and TNL.');
+        if bar_font and bar_font.font_size then
+            local font = bar_font.font_name .. (bar_font.font_sharp and ' (sharp)' or '');
+            local text = ('Bar uses %s at %.0f px.'):format(font, bar_font.font_size);
+            if bar_font.font_selected ~= bar_font.font_name then text = text .. ' ' .. bar_font.font_selected .. ' is selected.'; end
+            if bar_font.font_sharp_selected and not bar_font.font_sharp then
+                text = text .. (bar_font.font_sharp_limited and ' The bar is too short for sharp text.' or ' Sharp text is unavailable.');
+            end
+            note(text);
+        end
+        local settings_face = fonts.effective_name(window_font);
+        local text = ('Settings use %s at %.0f px.'):format(settings_face, imgui.GetFontSize());
+        local window_reason = fonts.reason(window_font);
+        if window_reason then text = text .. ' ' .. window_font .. ' is unavailable.'; end
+        note(text);
+        local art_reason = client_skin.reason(settings);
+        if art_reason then note(art_reason); end
         checkbox(settings.window, 'compact_navigation', 'Use a tab dropdown', 'Use one dropdown to choose a settings tab. This leaves more room in a narrow window.');
     end
     if section('Bar and progress', 'Adjust the bar background, shape, progress fill, and text visibility.', false) then
@@ -693,11 +723,11 @@ local function appearance_page(settings)
         checkbox(settings.display, 'show_fill', 'Show progress fill', 'Show EXP or LP progress. Event layouts show the observed time left when it is known.');
         checkbox(settings.display, 'show_text', 'Show readout text', 'Turn this off to show just the progress bar without the numbers.');
         checkbox(settings.style, 'border', 'Show border', 'Draw an outline around the bar.');
-        checkbox(settings.style, 'text_shadow', 'Text shadow', 'Add a small shadow to help text stand out against the game.');
+        checkbox(settings.style, 'text_shadow', 'Add a small shadow to help text stand out. Sharp client text keeps its built-in shadow.');
     end
     if section('Bar colors', 'Customize the bar colors. A skin restores its own colors without changing your readouts or placement.', false) then
-        for _, entry in ipairs({ { 'background', 'Background' }, { 'fill', 'EXP fill' }, { 'lp_fill', 'LP fill' }, { 'text', 'Values' },
-            { 'label', 'Labels' }, { 'divider', 'Dividers' }, { 'border', 'Border' }, { 'chain', 'Chains' },
+        for _, entry in ipairs({ { 'background', 'Background' }, { 'fill', 'EXP fill' }, { 'lp_fill', 'LP fill' },
+            { 'divider', 'Dividers' }, { 'border', 'Border' }, { 'chain', 'Chains' },
             { 'chain_ending', 'Chain ending text' }, { 'warning', 'Hidden readout indicator' } }) do
             color(settings.style.colors, entry[1], entry[2]);
         end
@@ -742,6 +772,7 @@ local function fixed_preview(settings, view, services)
     local shown = sample_preview and readouts.sample(settings.preview.scenario) or view;
     local context = services.preview_context and services.preview_context() or {};
     context.preview = sample_preview;
+    context.report_font = settings.window.tab == 'Appearance';
     local fit = hud.draw_inline(settings, shown, (imgui.GetContentRegionAvail()), nil, context);
     if fit then
         if fit.unavailable then note('Waiting for the game window or chat log before placing the bar.');
@@ -774,6 +805,7 @@ local function fixed_preview(settings, view, services)
         end
         imgui.EndPopup();
     end
+    return fit;
 end
 
 local function session_page(settings, view, services)
@@ -906,9 +938,9 @@ local search_sections = {
     { 'Alerts', 'Assault and battlefields', 'assault limbus bcnm ksnm enm alert warning time objective clear fail wanted drop entry ready cooldown sound' },
     { 'Alerts', 'Farming', 'farming wanted item received goal bag space inventory satchel low free slots notice sound' },
     { 'Alerts', 'Quiet conditions', 'quiet paused event cutscene suppress' },
-    { 'Appearance', 'Skin and text', 'skin font text size compact tab navigation selector' },
+    { 'Appearance', 'Skin and text', 'skin bar font settings font bar text size settings text size sharp client text bitmap bar value color bar label color foreground compact tab navigation selector' },
     { 'Appearance', 'Bar and progress', 'opacity transparency corners round border fill shadow rail accent text visibility' },
-    { 'Appearance', 'Bar colors', 'color background exp lp value label divider border chain ending countdown warning' },
+    { 'Appearance', 'Bar colors', 'color background exp lp fill divider border chain ending countdown warning' },
     { 'Appearance', 'Settings window colors', 'window color heading accent text muted success warning' },
     { 'Session', 'Current session', 'session pause resume reset copy summary rewards earned net lost recovered adjustment gil gained spent rate' },
     { 'Session', 'Saved sessions', 'history save name rename delete records' },
@@ -1052,7 +1084,8 @@ function settings_window.draw(settings, view, services)
     imgui.SetNextWindowPos({ layout.clamp(settings.window.x, 0, screen.x - width), layout.clamp(settings.window.y, 0, screen.y - height) }, ImGuiCond_Appearing);
     imgui.SetNextWindowSize({ width, height }, ImGuiCond_Appearing);
     imgui.SetNextWindowSizeConstraints({ math.min(400, screen.x), math.min(minimum_window_height, screen.y) }, { screen.x, screen.y });
-    local pushed = fonts.push(settings.style.font, settings.window.font_size);
+    local window_font = fonts.window_name(settings.style);
+    local pushed = fonts.push_window(settings.style, settings.window.font_size);
     window_colors = settings.style.window_colors;
     local colors = theme.push(settings);
     local open = { settings.window.open };
@@ -1088,10 +1121,10 @@ function settings_window.draw(settings, view, services)
         toolbar(settings, view, services);
         search(settings);
         imgui.Separator();
-        fixed_preview(settings, view, services);
+        local preview = fixed_preview(settings, view, services);
         imgui.Separator();
         local _, page_height = imgui.GetContentRegionAvail();
-        minimum_window_height = math.max(300, h - page_height + math.max(96, settings.window.font_size * 4));
+        minimum_window_height = math.max(300, h - page_height + math.max(96, imgui.GetFontSize() * 4));
         if imgui.BeginChild('##momentum_page', { 0, 0 }, 0, ImGuiWindowFlags_NoSavedSettings) then
             if status then note(status); end
             if settings.window.tab == 'Display' then display_page(settings, services);
@@ -1101,7 +1134,7 @@ function settings_window.draw(settings, view, services)
             elseif settings.window.tab == 'Events' then events.draw(settings, view, services, controls);
             elseif settings.window.tab == 'Details' then details.draw(settings, view, services, controls);
             elseif settings.window.tab == 'Alerts' then details.alerts(settings, view, services, controls);
-            elseif settings.window.tab == 'Appearance' then appearance_page(settings);
+            elseif settings.window.tab == 'Appearance' then appearance_page(settings, preview, window_font);
             elseif settings.window.tab == 'Session' then session_page(settings, view, services);
             elseif settings.window.tab == 'Profiles' then profiles_page(settings, view, services);
             end
@@ -1109,7 +1142,7 @@ function settings_window.draw(settings, view, services)
         imgui.EndChild();
     end
     imgui.End();
-    imgui.PopStyleColor(colors);
+    theme.pop(colors);
     fonts.pop(pushed);
     if open[1] ~= settings.window.open then
         settings.window.open = open[1];

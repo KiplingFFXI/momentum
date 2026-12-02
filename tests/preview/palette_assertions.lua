@@ -2,7 +2,9 @@ local palette = {};
 local names = { 'background', 'card', 'control', 'hover', 'border', 'text', 'heading', 'muted', 'accent', 'accent_hover', 'success' };
 local values = {
     ['Phoenix'] = { '180e0e', '291c1c', '321f1f', '3a2525', 'd2abab', 'fff8f8', 'd2abab', '8a6b6b', 'c55151', 'ff8d79', '63ba8a', 0.96, 0.20 },
-    ['Classic FFXI'] = { '0b1a3d', '13275a', '1b3470', '27468c', '8ea3d6', 'ffffff', 'f2e6c4', '9fb0d8', 'e8c86a', 'ffe08a', '7ee08a', 0.94, 0.55 },
+    ['Classic FFXI'] = { '101d42', '101d42', '263763', '394b7a', '7690c2', 'ffffff', 'f3df9f', 'b8c3d5', 'e7cf85', 'fff0a8', '95ccf0', 0.94, 0.55 },
+    ['Original FFXI'] = { '1a1930', '31305a', '38375e', '494873', 'b8c3d5', 'ffffff', 'ffffff', 'b8c3d5', 'b8c3d5', 'fff0a8', 'bcdf96', 0.96, 0.45 },
+    ['XI View'] = { '1a1930', '31305a', '38375e', '494873', 'b8c3d5', 'ffffff', 'ffffff', 'b8c3d5', '95ccf0', 'fff0a8', 'bcdf96', 0.96, 0.45 },
     ['Minimal'] = { '1e1e1e', '2a2a2a', '333333', '404040', 'ffffff', 'f2f2f2', 'cfcfcf', '8c8c8c', 'd0d0d0', 'ffffff', '9be3b5', 0.96, 0.15 },
     ['High contrast'] = { '000000', '141414', '262626', '3d3d3d', 'ffffff', 'ffffff', 'ffe066', 'c8c8c8', 'ffd000', 'ffe866', '39ff14', 1, 0.70 },
     ['Ember'] = { '1a120c', '2a1d12', '3a2716', '4a321c', 'ffb070', 'fff4e8', 'ffc38a', 'a07c5c', 'e8742a', 'ffa04d', '8fcf6a', 0.96, 0.25 },
@@ -74,13 +76,14 @@ function palette.check(settings)
     local background, progress, value, label = false, false, false, false;
     local x, y, width, height = p.window_x('##momentum_bar'), p.window_y('##momentum_bar'),
         p.window_width('##momentum_bar'), p.window_height('##momentum_bar');
+    local client_art = PREVIEW.palette_name == 'XI View' or PREVIEW.palette_name == 'Original FFXI';
     local progress_color = packed(PREVIEW.view.mode == 'lp' and expected.hud.lp_fill or expected.hud.fill);
     for _, rect in ipairs(p.hud_rects()) do
         if rect.x == x and rect.y == y and rect.width == width and rect.height == height then
             assert(rect.color == packed(expected.hud.background, settings.style.opacity), 'Drawn background differs from the palette');
             background = true;
         end
-        if rect.height == 2 and rect.width > 0 and rect.color == progress_color then progress = true; end
+        if rect.height == (client_art and 3 or 2) and rect.width > 0 and rect.color == progress_color then progress = true; end
     end
     for _, run in ipairs(p.hud_runs()) do
         if run.kind == 'text' and run.color == packed(expected.hud.text) then value = true; end

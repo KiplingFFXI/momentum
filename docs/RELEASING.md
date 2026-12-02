@@ -151,7 +151,7 @@ python tools/build_release.py
 
 The archive goes to Downloads by default. Use `--out PATH` for another output folder. The builder prints its SHA-256. Inspect the ZIP contents and use the printed hash when recording the build.
 
-The runtime ZIP contains `momentum/` with the reviewed addon files and license. It must not include settings, profiles, sessions, event histories, account groups or cooldown records, test output, private paths, or developer files. See [tools/README.txt](../tools/README.txt) for the manifest checks and reproducibility rules.
+The runtime ZIP contains `momentum/` with the reviewed addon files and license. It must not include settings, profiles, sessions, event histories, account groups or cooldown records, client artwork, generated font caches, test output, private paths, or developer files. See [tools/README.txt](../tools/README.txt) for the manifest checks and reproducibility rules.
 
 Review the public source, release notes, archive contents, and image and sound metadata for personal information. Keep only the approved author name, email, and GitHub details. Use sample data in examples; do not include real character names or IDs, chat logs, machine or account names, private paths, credentials, or saved player files. The automated checks cover known markers and the archive manifest, so inspect the media and final files as well.
 
@@ -165,10 +165,13 @@ python tools/release_notes.py --out tests/out/release-notes.md
 
 Check the notes against the final changes and include the update steps that preserve `config/addons/momentum/`. Keep verification results separate from feature claims, and do not describe a local archive as published.
 
-Before release, reload in game with the Ashita font and a selected Windows font.
-Check the chosen font after changing it in Appearance, loading a profile, and
-switching characters with sharing on and off. A missing font must use Ashita.
-Record any reload hitch separately from the normal three-second startup wait.
+Run these appearance checks in the game on Windows and Proton where available. Record each setup's results separately.
+
+- Reload with the Ashita font, a selected Windows font, and each client font. Test the bar and settings independently, including **Match bar**, and check the displayed size and fallback for each. Test XI View without its overlay and verify that it falls back to Original FFXI, then to Ashita if the stock font is also unavailable. With the bitmap unavailable, check that the bar reports the scalable font it uses. On Windows, also test font loading with a test install path containing characters outside the system code page.
+- Toggle **Sharp client text** and compare 18- and 22-pixel bars. With **Chat alignment > Center** and **Fit width to readouts**, reduce the space above or below chat and check that the narrower text still fits. Open a second chat window and check that the bar stays clear of both. Verify readout colors and hover targets against the drawn bar.
+- Test both client skins with each fill direction. Adjust roundness, toggle **Show border**, and lower **Bar background opacity** while checking that the border and progress line remain visible at their set opacity. Check the preview against the live bar. Switch texture choices and change display mode or reset graphics. Confirm the artwork and job picture return, then reload and repeat the font switch.
+- Verify saved Classic FFXI colors after an update and the new palette after reselecting the skin. Check fonts after loading profiles and switching characters with layout sharing on and off. Record any reload hitch separately from the normal three-second startup wait.
+
 Check rewards, gil changes, effect-end alerts, and event countdowns received
 while the remaining client searches finish. Queued Momentum commands must run
 once, after the bar is ready. Unloading during setup must cancel further work.

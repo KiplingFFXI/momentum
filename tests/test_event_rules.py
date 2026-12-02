@@ -51,7 +51,7 @@ class EventRuleTests(unittest.TestCase):
         cooldowns = self.rules['cooldowns']
         self.assertEqual(cooldowns['enm']['trigger'], 'key_item_obtained')
         self.assertEqual(cooldowns['enm']['duration'], 120 * 3600)
-        self.assertEqual(cooldowns['limbus'], {'duration': 72000, 'trigger': 'battlefield_entry', 'scope': 'character'})
+        self.assertEqual(cooldowns['limbus'], {'duration': 71 * 3600, 'trigger': 'battlefield_entry', 'scope': 'character'})
         self.assertEqual(cooldowns['dynamis'], {'duration': 259200, 'trigger': 'registration', 'scope': 'account'})
         self.assertEqual(set(self.rules['enm_groups']), {1, 2, 3, 4, 5, 6, 7, 8, 9, 100})
         self.assertEqual(self.battle('brothers')['enm_group'], self.battle('holy_cow')['enm_group'])
@@ -63,6 +63,17 @@ class EventRuleTests(unittest.TestCase):
             self.assertEqual(self.rules['areas'][zid]['messages']['ITEM_OBTAINED'], 6390)
             self.assertEqual(self.rules['areas'][zid]['messages']['KEYITEM_OBTAINED'], 6393)
         self.assertEqual(self.rules['areas'][37]['messages']['CHIP_TRADE_T'], 7030)
+
+    def test_sagheera_uses_phoenix_menu_timestamp_encoding(self):
+        self.assertEqual(self.rules['npcs']['sagheera'], {
+            'zone': 246, 'id': 17784962, 'event': 310,
+            'time_base': 1009810800 + 72 * 3600, 'ready_flag': 2147483649,
+        })
+
+    def test_fire_in_the_sky_uses_the_current_horror_voulge_item(self):
+        self.assertIn(16708, self.battle('fire_in_the_sky')['loot'].values())
+        self.assertNotIn(16078, self.battle('fire_in_the_sky')['loot'].values())
+        self.assertEqual(self.rules['items'][16708]['name'], 'Horror Voulge')
 
     def test_alternative_cards_are_not_presented_as_two_required_cards(self):
         cosmo = self.rules['key_items']['COSMO_CLEANSE']
@@ -137,7 +148,8 @@ class EventRuleTests(unittest.TestCase):
                      'modules/phoenix/data/zones/apollyon/mobs.yaml',
                      'modules/phoenix/data/zones/temenos/mobs.yaml',
                      'scripts/globals/limbus.lua', 'scripts/globals/dynamis/dyna_lockout.lua',
-                     'scripts/enum/msg.lua',
+                     'data/enums/msg_basic.yaml', 'scripts/enum/time.lua',
+                     'scripts/zones/Port_Jeuno/npcs/Sagheera.lua',
                      'scripts/zones/Uleguerand_Range/npcs/Zebada.lua'):
             self.assertIn(path, hashes)
             self.assertEqual(len(hashes[path]), 64)

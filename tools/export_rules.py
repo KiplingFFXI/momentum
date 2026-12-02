@@ -8,7 +8,7 @@ import re
 from export_dynamis import Source, data_roots, merged_dataset
 
 
-PINNED_REF = "978502097031e587dbc618392cc8b868e3cbe3ab"
+PINNED_REF = "bad97fd68132cbece5083f75a51b892dc6915b28"
 SOURCES = (
     "modules/era/lua/globals/toau_experience_points.lua",
     "scripts/globals/experience_points.lua",
@@ -28,7 +28,7 @@ SOURCES = (
     "sql/item_usable.sql",
     "modules/phoenix/sql/pxi_item_usable.sql",
     "scripts/enum/item.lua",
-    "src/map/enums/msg_basic.h",
+    "data/enums/msg_basic.yaml",
     "src/map/packets/s2c/0x017_chat_std.h",
     "src/map/packets/s2c/0x017_chat_std.cpp",
     "src/map/packets/s2c/0x020_item_attr.cpp",

@@ -129,12 +129,14 @@ class ExperienceRefreshTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'loader contract changed'):
             exporter.validate_experience_loader(changed)
 
-    def test_bundled_provenance_covers_yaml_and_loader_instead_of_removed_sql(self):
+    def test_bundled_provenance_uses_current_data_and_loader_paths(self):
         rules = LuaRuntime(unpack_returned_tuples=True).execute((ROOT / 'momentum/data/phoenix_rules.lua').read_text())
         self.assertEqual(rules['source_ref'], exporter.PINNED_REF)
         hashes = dict(rules['source_sha256'].items())
         self.assertNotIn('sql/exp_base.sql', hashes)
-        for path in ('data/experience.yaml', 'src/map/data/datasets/experience/dataset.cpp',
+        self.assertNotIn('src/map/enums/msg_basic.h', hashes)
+        for path in ('data/experience.yaml', 'data/enums/msg_basic.yaml',
+                     'src/map/data/datasets/experience/dataset.cpp',
                      'src/map/data/datasets/experience/yaml.h', 'src/map/utils/dataset_loader.h',
                      'src/map/data/loader.h', 'src/map/data/yaml/merge.cpp'):
             self.assertEqual(len(hashes[path]), 64)

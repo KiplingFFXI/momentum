@@ -257,8 +257,14 @@ function methods:menu_values(menu, values, now)
     local sagheera = npcs.sagheera;
     if sagheera and menu.zone == sagheera.zone and menu.target == sagheera.id and menu.event == sagheera.event then
         local stamp = values[5];
-        if type(stamp) == 'number' then
-            local ready = stamp >= 2147483648 and utc or stamp + 1009882800;
+        local ready;
+        if stamp == sagheera.ready_flag then
+            ready = utc;
+        elseif type(stamp) == 'number' and stamp > 0 and stamp < sagheera.ready_flag then
+            -- Sagheera sends zero when the player already holds Cosmo-Cleanse.
+            ready = stamp + sagheera.time_base;
+        end
+        if ready then
             self.core:cooldown('limbus', 'Limbus entry', ready, utc, 'Sagheera', false);
         end
         self.core:currency({ ancient_beastcoins = values[8] }, utc);

@@ -90,9 +90,44 @@ eq(settings.window.tab, 'Appearance', 'Search result opens its destination tab')
 eq(sections['Appearance/Skin and text'], true, 'Search opens the destination section');
 eq(sections['Appearance/Bar colors'], false, 'Search keeps other destination sections folded');
 eq(called('SetScrollHereY', 0), true, 'Choosing a search result scrolls to its header');
+local foreground = {};
+for _, item in ipairs(MOCK.imgui_calls) do
+    if item[1] == 'ColorEdit4' then foreground[item[2]] = item[3]; end
+end
+eq(foreground['Bar value color'], settings.style.colors.text, 'Skin and text edits the existing global value color');
+eq(foreground['Bar label color'], settings.style.colors.label, 'Skin and text edits the existing global label color');
+eq(called('Checkbox', 'Sharp client text'), false, 'Ordinary fonts have no client artwork option');
+settings.style.font = 'Original FFXI';
+draw();
+eq(called('Checkbox', 'Sharp client text'), true, 'Client bar fonts can use the original lettering');
+draw('Sharp client text');
+eq(settings.style.sharp_client_text, false, 'Players can turn off sharp client text');
+for _, label in ipairs({ 'bar font', 'settings font', 'bar text size', 'settings text size' }) do
+    input['##Find settings'] = label;
+    draw();
+    eq(called('Button', 'Appearance: Skin and text##find'), true, 'Find settings matches ' .. label);
+end
+settings.style.font, settings.style.window_font = 'XI View', 'Arial';
+settings.style.sharp_client_text = true;
+local register_font = imgui.AddFontFromFileTTF;
+imgui.AddFontFromFileTTF = function() return nil; end;
+require('ui.fonts').load('Arial');
+imgui.AddFontFromFileTTF = register_font;
+fit = { font_name = 'Original FFXI', font_selected = 'XI View', font_size = 12, font_sharp = true, font_sharp_selected = true };
+draw();
+eq(context.report_font, true, 'Only Appearance requests the preview renderer details');
+eq(called('TextUnformatted', 'Bar uses Original FFXI (sharp) at 12 px. XI View is selected.'), true, 'Reports the actual fallback bitmap and fitted size');
+eq(called('TextUnformatted', 'Settings use Ashita at 18 px. Arial is unavailable.'), true, 'Reports the settings fallback separately');
+fit.font_name, fit.font_sharp = 'XI View', false;
+draw();
+eq(called('TextUnformatted', 'Bar uses XI View at 12 px. Sharp text is unavailable.'), true, 'Reports missing bitmap with a working scalable font');
+fit.font_sharp_limited = true;
+draw();
+eq(called('TextUnformatted', 'Bar uses XI View at 12 px. The bar is too short for sharp text.'), true, 'Explains when bar height requires scalable text');
 input['##Find settings'] = '';
 settings.window.tab = 'Display';
 draw();
+eq(context.report_font, false, 'Other tabs skip font reporting');
 eq(sections['Display/Readouts and order'], false, 'Clearing search restores saved collapsed section');
 eq(sections['Display/Position and size'], true, 'Clearing search restores saved open section');
 

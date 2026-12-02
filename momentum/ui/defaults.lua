@@ -88,7 +88,7 @@ defaults.READOUTS = {
     { id = 'event_drops', name = 'Assault or battlefield drops found', label = 'Drops', enabled = false, help = 'Counts items seen in the treasure pool during this run. Events keeps the item list separate from items awarded to you.' },
     { id = 'event_received', name = 'Assault or battlefield drops received', label = 'Mine', enabled = false, help = 'Counts items awarded to you during this run. Items found in the pool are tracked separately.' },
     { id = 'event_best', name = 'Personal best clear time', label = 'Best', enabled = false, help = 'Shows your fastest confirmed clear recorded for this fight. It is separate from the battlefield record reported by the game.' },
-    { id = 'limbus_next_entry', name = 'Next Limbus entry', label = 'Limbus entry', enabled = false, help = 'Shows this character\'s observed Limbus entry cooldown. Phoenix starts the 20-hour wait when Cosmo-Cleanse is consumed on entry. This is separate from your optional account reminder.' },
+    { id = 'limbus_next_entry', name = 'Next Limbus entry', label = 'Limbus entry', enabled = false, help = 'Shows this character\'s observed Limbus entry cooldown. Phoenix starts the wait when Cosmo-Cleanse is consumed on entry. This is separate from your optional account reminder.' },
     { id = 'limbus_account_entry', name = 'Limbus account reminder', label = 'Account wait', enabled = false, help = 'Shows the latest Limbus entry recorded for your local account group. This is a shared reminder, not a server-enforced account lockout. Unobserved entries cannot be checked.' },
     { id = 'enm_next_entry', name = 'Next ENM key item', label = 'Next ENM', enabled = false, help = 'Shows the observed wait for the current ENM key-item group. Phoenix starts this cooldown when the key item is obtained. Fights sharing that key item share this wait. Events lists each known group.' },
     { id = 'assault_tags', name = 'Stored Imperial Army I.D. tags', label = 'Tags', enabled = false, help = 'Shows the last stored Imperial Army I.D. tag count sent by Rytaal. Your carried tag is listed separately under Events. The stored count is not guessed between visits.' },
@@ -188,7 +188,8 @@ function defaults.make()
         alerts = { food_enabled = false, food_sound = 'FF VII Save.mp3', food_volume = 100, events = {},
             food_soon_seconds = 60, chain_soon_seconds = 10, cap_headroom = 1,
             quiet_paused = true, quiet_events = true },
-        style = { preset = 'Phoenix', palette_version = 0, font = 'Segoe UI', font_size = 13, opacity = 0.96, rounding = 5, fill_style = 'rail',
+        style = { preset = 'Phoenix', palette_version = 0, font = 'Segoe UI', window_font = 'Match bar', font_size = 13,
+            sharp_client_text = true, opacity = 0.96, rounding = 5, fill_style = 'rail',
             fill_direction = 'right', border = false, text_shadow = false,
             colors = theme.colors('Phoenix'), window_colors = theme.window_colors('Phoenix') },
         visibility = { mode = 'keep', chat_log = false, map = true, event = true, game_ui = true },
@@ -425,7 +426,10 @@ function defaults.tidy(settings)
     settings.display.alignment = choice(settings.display.alignment, { 'left', 'center', 'right' }, 'left');
     settings.display.label_position = choice(settings.display.label_position, { 'before', 'after' }, 'before');
     settings.style.font = plain(settings.style.font, 64);
+    settings.style.window_font = plain(settings.style.window_font, 64);
+    if settings.style.window_font == '' then settings.style.window_font = fresh.style.window_font; end
     settings.style.font_size = number(settings.style.font_size, 8, 48, 13);
+    settings.style.sharp_client_text = settings.style.sharp_client_text ~= false;
     settings.style.opacity = number(settings.style.opacity, 0.05, 1, 0.96);
     settings.style.rounding = number(settings.style.rounding, 0, 24, 5);
     settings.style.fill_style = choice(settings.style.fill_style, { 'rail', 'full' }, 'rail');

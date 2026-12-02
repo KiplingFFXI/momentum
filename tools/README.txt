@@ -89,7 +89,7 @@ Shami event fields and orb costs are source-derived; the client observer still
 waits for a successful normal transaction before changing a stored seal total.
 
 All three exporters are pinned to Phoenix live commit
-978502097031e587dbc618392cc8b868e3cbe3ab, reviewed November 10, 2026. Each generated
+bad97fd68132cbece5083f75a51b892dc6915b28, reviewed December 1, 2026. Each generated
 bundle records that revision and the hashes of its source inputs. A passing
 --check confirms that recorded source, not that Phoenix live has not changed.
 

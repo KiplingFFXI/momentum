@@ -4,6 +4,8 @@ local layout = require('ui.layout');
 local readouts = require('ui.readouts');
 local theme = require('ui.theme');
 local fonts = require('ui.fonts');
+local bitmap_text = require('ui.bitmap_text');
+local client_skin = require('ui.client_skin');
 local job_icons = require('ui.job_icons');
 local hud = {};
 local gesture;
@@ -16,7 +18,51 @@ local function inside(rect, x, y)
 end
 
 local function text_size(settings, height)
-    return math.min(settings.style.font_size, math.max(8, height - 4));
+    local gap = theme.gauge_art(settings.style.preset) and settings.style.fill_style == 'rail'
+        and settings.display.show_fill and 5 or 4;
+    return math.floor(math.min(settings.style.font_size + 0.5, math.max(8, height - gap)));
+end
+
+local function text_height(settings, height)
+    if settings.style.fill_style == 'rail' and settings.display.show_fill then
+        return height - (theme.gauge_art(settings.style.preset) and 4 or 3);
+    end
+    return height;
+end
+
+local function ink_bounds(face, size)
+    return math.floor(face.ink_top * size / 16 + 0.5), math.floor(face.ink_bottom * size / 16 + 0.5);
+end
+
+local function bitmap_shadow(style, face)
+    return style.text_shadow and not face.has_shadow and 1 or 0;
+end
+
+local function bar_font(settings, height)
+    local style = settings.style;
+    local size = text_size(settings, height);
+    local face = style.sharp_client_text and bitmap_text.face(style.font);
+    if face then
+        -- Keep the glyphs and any added shadow above the progress rail.
+        local room = math.floor(text_height(settings, height)) - 2 - bitmap_shadow(style, face);
+        local native_size = math.floor((style.font_size + 8) / 16) * 16;
+        if native_size > 0 and math.abs(style.font_size - native_size) <= 3 then
+            local top, bottom = ink_bounds(face, native_size);
+            if bottom - top <= room then return false, native_size, face, top, bottom; end
+        end
+        while size >= 8 do
+            local top, bottom = ink_bounds(face, size);
+            if bottom - top <= room then return false, size, face, top, bottom; end
+            size = size - 1;
+        end
+        size = text_size(settings, height);
+    end
+    return fonts.push_bar(style.font, size);
+end
+
+-- Ashita maps a draw-command clip to a whole-pixel viewport.
+local function clip_pixels(list, left, top, right, bottom)
+    list:PushClipRect({ math.floor(left), math.floor(top) }, { math.ceil(right), math.ceil(bottom) }, true);
 end
 
 local render_cache = setmetatable({}, { __mode = 'k' });
@@ -25,8 +71,8 @@ local last_render = setmetatable({}, { __mode = 'k' });
 local last_drawn = setmetatable({}, { __mode = 'k' });
 local measurements, measurement_order = {}, {};
 
-local function measurer(settings, size)
-    local key = tostring(imgui.GetFont()) .. ':' .. settings.style.font .. ':' .. tostring(size);
+local function measurer(settings, size, face)
+    local key = tostring(face or imgui.GetFont()) .. ':' .. settings.style.font .. ':' .. tostring(size);
     local bucket = measurements[key];
     if not bucket then
         if #measurement_order >= 4 then measurements[table.remove(measurement_order, 1)] = nil; end
@@ -37,7 +83,7 @@ local function measurer(settings, size)
         local width = bucket.values[text];
         if width == nil then
             if bucket.count >= 512 then bucket.values, bucket.count = {}, 0; end
-            width = imgui.CalcTextSize(text);
+            width = face and bitmap_text.measure(face, text, size) or imgui.CalcTextSize(text);
             bucket.values[text], bucket.count = width, bucket.count + 1;
         end
         return width;
@@ -105,9 +151,8 @@ end
 
 local function content_width(settings, view, height, sample)
     if not settings.display.show_text then return settings.bar.width; end
-    local size = text_size(settings, height);
-    local pushed = fonts.push(settings.style.font, size);
-    local measure, font_key = measurer(settings, size);
+    local pushed, size, face = bar_font(settings, height);
+    local measure, font_key = measurer(settings, size, face);
     local entry = parts_for(settings, view, height, sample);
     if entry.width_font ~= font_key then
         local width = 18;
@@ -150,7 +195,7 @@ function hud.bounds(settings, view, context)
     end
     local desired;
     if (not settings.bar.docked or settings.bar.chat_alignment == 'center' or keep_visible and not chat) and settings.bar.auto_width then
-        desired = content_width(settings, view, math.min(settings.bar.height, display.y), context and context.preview);
+        desired = function(height) return content_width(settings, view, height, context and context.preview); end;
     end
     local rect = layout.rect(settings.bar, display.x, display.y, chat, desired, keep_visible);
     return held and held_rectangle(rect, context) or rect;
@@ -175,20 +220,22 @@ function hud.place(settings, view, context, mode)
     return true;
 end
 
-local function paint(settings, view, rect, sample, mouse_x, mouse_y)
+local function paint(settings, view, rect, sample, mouse_x, mouse_y, report_font)
     local style, colors = settings.style, settings.style.colors;
     local list = imgui.GetWindowDrawList();
+    local gauge_art = theme.gauge_art(style.preset);
     local corner = math.min(style.rounding, rect.height / 2);
     local a, b = { rect.x, rect.y }, { rect.x + rect.width, rect.y + rect.height };
-    list:AddRectFilled(a, b, theme.u32(colors.background, style.opacity), corner);
+    if not gauge_art or not client_skin.background(list, settings, rect) then
+        list:AddRectFilled(a, b, theme.u32(colors.background, style.opacity), corner);
+    end
     local rail = style.fill_style == 'rail';
+    local rail_space = gauge_art and 4 or 3;
     if settings.display.show_fill then
         local inset = rail and math.min(math.max(6, corner), rect.width / 2) or 0;
         local track_x, track_width = rect.x + inset, math.max(0, rect.width - inset * 2);
-        local track_y, track_height = rect.y + (rail and math.max(0, rect.height - 3) or 0), rail and math.min(2, rect.height) or rect.height;
-        if rail then
-            list:AddRectFilled({ track_x, track_y }, { track_x + track_width, track_y + track_height }, theme.u32(colors.divider, 0.5), 1);
-        end
+        local track_y = rect.y + (rail and math.max(0, rect.height - rail_space) or 0);
+        local track_height = rail and math.min(rail_space - 1, rect.height) or rect.height;
         local percent, merit_fill = view.valid and view.percent, view.mode == 'lp';
         if settings.modes and settings.modes.active == 'farming' then
             local selected = view.farming and view.farming.selected;
@@ -207,28 +254,52 @@ local function paint(settings, view, rect, sample, mouse_x, mouse_y)
             percent = event.active and duration and duration > 0 and event.remaining and event.remaining / duration or nil;
             merit_fill = false;
         end
-        if percent then
-            local fraction = layout.clamp(percent, 0, 1);
-            local left = style.fill_direction == 'left' and track_x + track_width * (1 - fraction) or track_x;
-            local right = style.fill_direction == 'left' and track_x + track_width or track_x + track_width * fraction;
-            if right > left then
-                list:AddRectFilled({ left, track_y }, { right, track_y + track_height },
-                    theme.u32(merit_fill and colors.lp_fill or colors.fill, rail and 1 or 0.25), math.min(rail and 1 or corner, (right - left) / 2));
+        local fraction = percent and layout.clamp(percent, 0, 1) or 0;
+        local fill = merit_fill and colors.lp_fill or colors.fill;
+        local drawn = gauge_art and rail and client_skin.rail(list,
+            { x = track_x, y = track_y, width = track_width, height = track_height },
+            fraction, fill, colors.divider, style.fill_direction, gauge_art);
+        if not drawn then
+            if rail then
+                list:AddRectFilled({ track_x, track_y }, { track_x + track_width, track_y + track_height }, theme.u32(colors.divider, 0.5), 1);
+            end
+            if fraction > 0 then
+                local left = style.fill_direction == 'left' and track_x + track_width * (1 - fraction) or track_x;
+                local right = style.fill_direction == 'left' and track_x + track_width or track_x + track_width * fraction;
+                if right > left then
+                    list:AddRectFilled({ left, track_y }, { right, track_y + track_height },
+                        theme.u32(fill, rail and 1 or 0.25), math.min(rail and 1 or corner, (right - left) / 2));
+                end
             end
         end
     end
-    if style.border then list:AddRect(a, b, theme.u32(colors.border), corner, 0, 1); end
+    if style.border and (not gauge_art or not client_skin.border(list, settings, rect)) then
+        list:AddRect(a, b, theme.u32(colors.border), corner, 0, 1);
+    end
     local info = { overflow = false, hidden_count = 0, hidden_readouts = {}, bar_width = rect.width };
     if not settings.display.show_text and not view.notice then return false, mouse_x and 'progress' or nil, info; end
-    local font_size = text_size(settings, rect.height);
-    local pushed = fonts.push(style.font, font_size);
-    local measure, font_key = measurer(settings, font_size);
+    local pushed, font_size, face, ink_top, ink_bottom = bar_font(settings, rect.height);
+    if report_font and settings.display.show_text then
+        info.font_size = font_size;
+        info.font_selected = style.font;
+        info.font_name = face and face.name or fonts.effective_name(style.font);
+        info.font_sharp = face ~= nil;
+        info.font_sharp_selected = style.sharp_client_text and fonts.is_client(style.font);
+        if info.font_sharp_selected and not face then
+            info.font_sharp_limited = bitmap_text.face(style.font) ~= nil;
+        end
+    end
+    local measure, font_key = measurer(settings, font_size, face);
     local entry = settings.display.show_text and arranged(settings, view, rect.height, sample, math.max(0, rect.width - 18), measure, font_key) or nil;
     local segments, overflow = entry and entry.segments or {}, entry and entry.overflow or false;
     info.overflow, info.hidden_readouts = overflow, entry and entry.hidden or {};
     info.hidden_count = #info.hidden_readouts;
-    local content_height = rect.height - (rail and settings.display.show_fill and 3 or 0);
-    local x, y = rect.x + 9, rect.y + math.floor((content_height - font_size) / 2);
+    local content_height = text_height(settings, rect.height);
+    local x, y = rect.x + 9, math.floor(rect.y + (content_height - font_size) / 2);
+    if face then
+        local ink_height = ink_bottom - ink_top + bitmap_shadow(style, face);
+        y = math.floor(rect.y + (content_height - ink_height) / 2) - ink_top;
+    end
     local notice = view.notice and type(view.notice.text) == 'string' and not sample;
     if notice then
         list:AddRect({ rect.x + 1, rect.y + 1 }, { rect.x + rect.width - 1, rect.y + rect.height - 1 }, theme.u32(colors.warning), math.max(0, corner - 1), 0, 1);
@@ -237,7 +308,7 @@ local function paint(settings, view, rect, sample, mouse_x, mouse_y)
     local hovered = not settings.display.show_text and mouse_x and 'progress' or nil;
     local chain_ending = view.valid and view.chain_source == 'local'
         and type(view.chain_left) == 'number' and view.chain_left > 0 and view.chain_left < 10;
-    list:PushClipRect({ rect.x + 2, rect.y + 1 }, { rect.x + rect.width - 2, rect.y + rect.height - 1 }, true);
+    clip_pixels(list, rect.x + 2, rect.y + 1, rect.x + rect.width - 2, rect.y + rect.height - 1);
     for _, segment in ipairs(segments) do
         x = rect.x + 9 + (segment.offset or 0) + (segment.gap or 0);
         local segment_left = x;
@@ -251,8 +322,13 @@ local function paint(settings, view, rect, sample, mouse_x, mouse_y)
         color = color or colors[segment.role] or colors.text;
         if chain_ending and segment.id == 'chain_time' and segment.role == 'chain' then color = colors.chain_ending; end
         local function text(value, tint)
-            if style.text_shadow then list:AddText(imgui.GetFont(), font_size, { x + 1, y + 1 }, imgui.col32(220, 0, 0, 0), value); end
-            list:AddText(imgui.GetFont(), font_size, { x, y }, theme.u32(tint), value);
+            local pixel_x = math.floor(x + 0.5);
+            if face then
+                bitmap_text.draw(list, face, value, pixel_x, y, font_size, tint, style.text_shadow);
+            else
+                if style.text_shadow then list:AddText(imgui.GetFont(), font_size, { pixel_x + 1, y + 1 }, imgui.col32(220, 0, 0, 0), value); end
+                list:AddText(imgui.GetFont(), font_size, { pixel_x, y }, theme.u32(tint), value);
+            end
             x = x + measure(value);
         end
         local start = x;
@@ -280,7 +356,9 @@ local function paint(settings, view, rect, sample, mouse_x, mouse_y)
     end
     if notice then
         local size = math.min(8, font_size);
-        list:AddText(imgui.GetFont(), size, { rect.x + 2, rect.y + math.floor((content_height - size) / 2) }, theme.u32(colors.warning), '!');
+        local notice_x, notice_y = math.floor(rect.x + 2.5), math.floor(rect.y + (content_height - size) / 2);
+        if face then bitmap_text.draw(list, face, '!', notice_x, notice_y, size, colors.warning);
+        else list:AddText(imgui.GetFont(), size, { notice_x, notice_y }, theme.u32(colors.warning), '!'); end
         if mouse_x and mouse_x >= rect.x + 1 and mouse_x < rect.x + 8 and mouse_y >= rect.y and mouse_y < rect.y + rect.height then hovered = 'notice'; end
     end
     list:PopClipRect();
@@ -402,7 +480,7 @@ local function draw_tooltip(settings, view, id, context, info)
     imgui.PushStyleColor(ImGuiCol_Border, colors.border);
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 12, 10 });
     imgui.PushStyleVar(ImGuiStyleVar_PopupRounding, 5);
-    local pushed = fonts.push(settings.style.font, settings.window.font_size);
+    local pushed = fonts.push_window(settings.style, settings.window.font_size);
     if imgui.BeginTooltip() then
         imgui.PushTextWrapPos(math.max(120, math.min(440, imgui.GetIO().DisplaySize.x - 32)));
         imgui.TextColored(colors.heading, hover_title);
@@ -424,7 +502,8 @@ function hud.draw_inline(settings, view, width, height, context)
     if context.chat == nil and not context.chat_checked then
         local previous = last_context[settings] or {};
         context = { chat = previous.chat, chat_visible = previous.chat_visible, chat_checked = previous.chat_checked,
-            chat_windows = previous.chat_windows, now = context.now or previous.now, preview = context.preview };
+            chat_windows = previous.chat_windows, now = context.now or previous.now, preview = context.preview,
+            report_font = context.report_font };
     end
     local actual = hud.bounds(settings, view, context);
     local simulated_width = false;
@@ -442,9 +521,9 @@ function hud.draw_inline(settings, view, width, height, context)
     else
         local rect = { x = x, y = y, width = actual.width, height = height };
         local list = imgui.GetWindowDrawList();
-        list:PushClipRect({ x, y }, { x + shown_width, y + height }, true);
+        clip_pixels(list, x, y, x + shown_width, y + height);
         local ignored, hovered;
-        ignored, hovered, info = paint(settings, view, rect, context.preview);
+        ignored, hovered, info = paint(settings, view, rect, context.preview, nil, nil, context.report_font);
         list:PopClipRect();
     end
     info.bar_width, info.preview_width = actual.width, shown_width;

@@ -96,11 +96,11 @@ Additional selectable fields cover EXP and LP progress/rates/totals independentl
 
 Expand **Position and size** under **Display**, then choose **Below chat**, **Above chat**, or **Free placement**. Selecting Free placement unlocks movement and resizing, even if a saved layout was locked. Hold Shift to drag or resize the bar. Enable **Lock movement and resizing** afterward to hold it in place. It ignores movement while you type in chat.
 
-Use **Bar height** directly below Placement to make the bar taller or shorter, from 12 to 120 pixels. The text size stays separate under **Appearance > Bar text size**. An attached bar fits the space outside chat without covering its text or border.
+Use **Bar height** directly below Placement to make the bar taller or shorter, from 12 to 120 pixels. The text size stays separate under **Appearance > Skin and text**. An attached bar fits the space outside chat without covering its text or border.
 
 For either chat anchor, **Chat alignment > Left** uses **Starting point** to set the bar's left end in pixels from the left edge of chat. Its right end stays aligned with chat, leaving at least 120 pixels for the bar where possible. The starting point is limited automatically when chat becomes narrower.
 
-Choose **Chat alignment > Center** to center a compact bar above or below chat. **Fit width to readouts** uses the space your visible readouts need, up to **Maximum width**. Turn it off to set a fixed **Custom bar width**. The centered bar stays within the chat width and follows chat resizing. Switching back to Left restores your saved starting point. **Readout alignment** still controls the text inside the bar separately.
+Choose **Chat alignment > Center** to center a compact bar above or below chat. **Fit width to readouts** uses the space your visible readouts need at the height the bar can fit, up to **Maximum width**. Turn it off to set a fixed **Custom bar width**. The centered bar stays within the chat width and follows chat resizing. Switching back to Left restores your saved starting point. **Readout alignment** still controls the text inside the bar separately.
 
 **Gap from chat** leaves space outside its border. The bar fits the available height on the selected side; it stays hidden if that side has no room. Keep-visible options hold its last drawn position and size while chat is closed, including a centered bar.
 
@@ -263,7 +263,7 @@ Phoenix starts an **ENM next-key-item timer when the entry key item is obtained*
 
 Under **Events > Entry cooldowns**, **ENM wait on bar** chooses the shared group shown by **Next ENM key item**. **Current ENM** follows the active fight; choose a named group to keep its wait selected outside the fight. An unknown wait stays `--` instead of showing that every ENM is ready.
 
-Phoenix starts the **Limbus timer on battlefield entry**, when the entry key items are consumed. Its current source records a character timer and normally requires twenty hours before another Cosmo-Cleanse. Speaking to Sagheera normally can refresh the stored ready time. The readout does not guarantee other entry requirements are met.
+Phoenix starts the **Limbus timer on battlefield entry**, when the entry key items are consumed. The current wait is 71 hours per character before another Cosmo-Cleanse. Speak to Sagheera to refresh a timer recorded before the update. The readout does not guarantee other entry requirements are met.
 
 Phoenix enforces the **Dynamis cooldown account-wide** and starts it at successful registration, even if you never enter afterward. The existing **Next Dynamis entry** readout displays an observed timer. Unknown registrations and activity on other computers cannot be reconstructed.
 
@@ -351,11 +351,19 @@ Momentum's bundled sound player handles playback outside the game. A small launc
 
 ## Appearance and previews
 
-Choose Phoenix, Classic FFXI, Minimal, High contrast, Ember, Mint, Lavender, or Colorblind safe. Changing a skin preserves your readout order, labels, and placement. Fonts use the client's default face or installed Windows fonts. Momentum loads only the font you choose, between UI frames. If a selected Windows font is unavailable, the client font is used.
+Choose Phoenix, Classic FFXI, Original FFXI, XI View, Minimal, High contrast, Ember, Mint, Lavender, or Colorblind safe under **Appearance > Skin and text**. Select **Classic FFXI** to apply its updated blue-and-gold colors. **Original FFXI** and **XI View** use a compact stock window background. With **Show border** on, square corners use the stock frame and rounded corners use an outline that follows the bar's shape. In **Thin line** mode, Original FFXI uses the stock gauge and XI View uses the installed overlay gauge. If the XI View gauge is unavailable, Momentum uses the stock gauge. If the stock gauge is also unavailable, the progress line uses its regular drawing.
 
-Phoenix uses burgundy panels, warm white text, and red accents. Bar colors and window colors can be changed separately. The skin reads Custom after you edit its colors; choosing the skin again restores its palette. Existing untouched skin colors update automatically, while custom colors stay as you set them.
+Use **Bar font** and **Settings font** to pick independently. **Match bar** follows the bar font choice for settings and tooltips. **Original FFXI** uses the base game's lettering, and **XI View** uses your installed XI View lettering. When XI View is unavailable, Momentum tries Original FFXI and then Ashita. The usual font choices and separate size controls are available with any skin. The font controls show the size currently drawn and any fallback. Client fonts in settings use the closest multiple of 16 screen pixels to keep the letters sharp.
 
-Text sizes for the bar and settings window are separate. Background opacity, colors, border, corners, shadow, fill direction, and text/fill visibility can be changed independently. **Progress style** chooses **Thin line** or **Full background**. Dynamis and event layouts use their run timer for progress; the fill stays empty when the run or its time is unknown. Bar text scales down when the bar is too short to fit it. Job pictures use artifact head item pictures from your installed game client; the addon does not distribute job artwork.
+**Sharp client text** draws Original FFXI and XI View directly from their artwork on the bar. It starts on and fits the letters above the progress line. For a sharper 16-pixel look, try **Bar height** at 22 and **Bar text size** at 16. Momentum uses scalable text when the bitmap cannot fit or load. The bitmap letters already have a shadow. **Text shadow** adds a shadow to scalable bar text.
+
+Momentum reads Original FFXI artwork from the game and XI View artwork from your configured Pivot overlay. After installing or changing XI View, reload Momentum. Generated fonts are cached locally in `config/addons/momentum/cache/client-fonts/`. The release archive excludes client artwork and generated font files.
+
+Set **Bar value color** and **Bar label color** under **Appearance > Skin and text**. To color one value, select its readout under **Display** and turn on **Use a separate value color**. **Bar colors** has the chain and countdown warning colors.
+
+Phoenix uses burgundy panels, warm white text, and red accents. Bar colors and window colors can be changed separately. The skin reads Custom after you edit its colors. Choosing the skin again restores its palette. Older Classic FFXI colors stay saved until you select Classic FFXI again.
+
+**Bar background opacity** adjusts the backdrop. You can set the progress and border opacity with their own color controls. **Corner roundness** shapes the bar with either regular or client artwork. **Progress style** chooses **Thin line** or **Full background**. Dynamis and event layouts use their run timer for progress. The fill stays empty when the run or its time is unknown. Job pictures use artifact head item pictures from your installed game client.
 
 The fixed preview has **Live** and **Sample** choices. Sample changes only the settings preview, with EXP, merits, Farming, Dynamis, Assault, Limbus, BCNM, KSNM, ENM, capped, paused, and unknown states available. The expandable preview options include a narrow-width test. **Show sample on game bar** is a separate choice that replaces the visible game-bar numbers with a marked sample while live tracking continues in the background. Turn it off to return the game bar to your character.
 

@@ -44,14 +44,21 @@ eq(core:view(20, utc, settings).status, 'Won', 'Normal result confirms victory')
 eq(core:view(20, utc, settings).elapsed, 70, 'Reported elapsed used');
 local sagheera = rules.npcs.sagheera;
 observer:sample({ valid = true, id = 1001, zone = sagheera.zone }, 30, settings);
-observer:packet(menu(sagheera.zone, sagheera.id, sagheera.event, { 0, 0, 0, 0, utc + 500 - 1009882800, 1, 0, 123 }), 30, settings);
+local sagheera_menu_time = utc - 1009810800 - 72 * 3600 + 71 * 3600 - 120;
+observer:packet(menu(sagheera.zone, sagheera.id, sagheera.event, { 0, 0, 0, 0, sagheera_menu_time, 1, 0, 123 }), 30, settings);
 local view = core:view(30, utc, settings);
 eq(view.currencies.ancient_beastcoins.value, 123, 'Sagheera stored coins');
 local limbus;
 for _, row in ipairs(view.cooldowns) do if row.key == 'limbus' then limbus = row; end end
-eq(limbus.remaining, 500, 'Sagheera unusual timestamp conversion');
+local limbus_ready_at = utc + 71 * 3600 - 120;
+eq(limbus.ready_at, limbus_ready_at, 'Sagheera decodes the 71-hour deadline even though the event offset is 72 hours');
 observer:packet(menu(sagheera.zone, sagheera.id + 1, sagheera.event, { 0, 0, 0, 0, 2147483649, 1, 0, 0 }), 31, settings);
-eq(core.cooldowns.limbus.ready_at, utc + 500, 'Other NPC cannot change cooldown');
+eq(core.cooldowns.limbus.ready_at, limbus_ready_at, 'Other NPC cannot change cooldown');
+observer:packet(menu(sagheera.zone, sagheera.id, sagheera.event, { 0, 0, 0, 0, 0, 1, 1, 124 }), 32, settings);
+eq(core.cooldowns.limbus.ready_at, limbus_ready_at, 'Holding Cosmo-Cleanse does not overwrite an observed deadline');
+eq(core.currencies.ancient_beastcoins.value, 124, 'Sagheera still reports stored coins when holding Cosmo-Cleanse');
+observer:packet(menu(sagheera.zone, sagheera.id, sagheera.event, { 0, 0, 0, 0, 2147483649, 1, 0, 124 }), 33, settings);
+eq(core.cooldowns.limbus.ready_at, utc, 'Sagheera ready flag confirms eligibility for another Cosmo-Cleanse');
 local npc_zone, npc_id, npc_info;
 for z, npcs in pairs(rules.enm_npcs) do for id, info in pairs(npcs) do npc_zone, npc_id, npc_info = z, id, info; break; end if npc_zone then break; end end
 local npc_event; for event in pairs(npc_info.events) do npc_event = event; break; end
@@ -100,7 +107,7 @@ delayed:packet(menu(limbus_zone, 123, 32000), 4, settings);
 delayed:packet(packet(0x05C, 36, { { 4, 4, 2 }, { 8, 4, limbus_index } }), 4, settings);
 eq(delayed_core.cooldowns.limbus, nil, 'Registration alone cannot start entry cooldown');
 delayed:packet(packet(0x02A, 28, { { 4, 4, 1001 }, { 12, 4, limbus_index }, { 26, 2, area.messages.ENTERING_THE_BATTLEFIELD_FOR } }), 4, settings);
-eq(delayed_core.cooldowns.limbus.ready_at, utc + rules.cooldowns.limbus.duration, 'Witnessed Limbus entry starts cooldown');
+eq(delayed_core.cooldowns.limbus.ready_at, utc + 71 * 3600, 'Witnessed Limbus entry starts the live 71-hour cooldown');
 delayed:packet(packet(0x02A, 28, { { 4, 4, 1001 }, { 20, 4, 30 }, { 26, 2, area.messages.TIME_LIMIT_FOR_THIS_BATTLE_IS } }), 4, settings);
 eq(delayed_core:view(4, utc, settings).remaining, nil, 'Advertised limit does not restart a late-join countdown');
 delayed:packet(packet(0x02A, 28, { { 4, 4, 1001 }, { 8, 4, 17 }, { 26, 2, area.messages.TIME_LEFT } }), 4, settings);

@@ -130,7 +130,7 @@ def main():
     ])
     for tab in ('Display', 'Tracking', 'Details', 'Dynamis', 'Alerts', 'Appearance', 'Preview', 'Session', 'Profiles'):
         cases.append(('settings-' + tab.lower(), ['--window', 'settings', '--tab', tab]))
-    for name in ('Phoenix', 'Classic FFXI', 'Minimal', 'High contrast', 'Ember', 'Mint', 'Lavender', 'Colorblind safe'):
+    for name in ('Phoenix', 'Classic FFXI', 'Original FFXI', 'XI View', 'Minimal', 'High contrast', 'Ember', 'Mint', 'Lavender', 'Colorblind safe'):
         cases.append(('palette-' + name.lower().replace(' ', '-'), ['--window', 'settings', '--tab', 'Appearance',
                        '--exec', "PREVIEW.palette_name='%s'" % name,
                        '--input-script', str(HERE / 'palette_input.json'), '--frames', '8']))

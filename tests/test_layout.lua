@@ -95,6 +95,30 @@ equal(layout.rect(bar, 1600, 900, split).hidden, true, 'One pixel of horizontal 
 split.windows = { { x = 0, y = 0, width = -1, height = 900 }, { x = 1700, y = 0, width = 10, height = 900 } };
 equal(layout.rect(bar, 1600, 900, split).y, 866, 'Invalid and offscreen secondary bounds are ignored');
 
+local centered = defaults.make().bar;
+centered.chat_alignment, centered.height = 'center', 22;
+local two_windows = { x = 100, y = 200, width = 600, height = 250,
+    windows = { { x = 600, y = 460, width = 100, height = 20 } } };
+local measured = {};
+local function measure(height)
+    measured[#measured + 1] = height;
+    return height * 20;
+end
+rect = layout.rect(centered, 800, 500, two_windows, measure);
+equal(table.concat(measured, ','), '22,18', 'A second chat window makes centered sizing measure at the final height');
+equal(rect.width, 360, 'The width matches the shorter readouts');
+equal(rect.x + rect.width, 580, 'Remeasurement clears the second window horizontally');
+equal(rect.y, 452, 'The narrowed bar docks against primary chat');
+two_windows.windows[1].x = 530;
+rect = layout.rect(centered, 800, 500, two_windows, measure);
+equal(rect.y, 482, 'The shorter bar still clears a second window sharing its horizontal span');
+two_windows.windows[1].height = 40;
+rect = layout.rect(centered, 800, 500, two_windows, measure);
+equal(rect.height, 12, 'Centered sizing can find a compact fit when the second window reaches the screen edge');
+equal(rect.x + rect.width, 520, 'The compact fit fully clears the second window');
+two_windows.windows[1].x = 500;
+equal(layout.rect(centered, 800, 500, two_windows, measure).hidden, true, 'Even the narrowest auto fit hides when it would obstruct chat');
+
 bar.start = 200;
 rect = layout.rect(bar, 1600, 900, chat);
 equal(rect.x, 212, 'Starting point offsets the left edge along chat');

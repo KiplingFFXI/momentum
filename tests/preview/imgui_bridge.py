@@ -1081,6 +1081,13 @@ def _dl_functions():
                      _u32(col) if col is not None else 0xFFFFFFFF)
 
     @fn
+    def AddImageRounded(dl, texture, p_min, p_max, uv_min, uv_max, col, rounding, flags=None):
+        reference = texture if isinstance(texture, imgui.ImTextureRef) else imgui.ImTextureRef(int(_num(texture, 'texture')))
+        dl.add_image_rounded(reference, vec2(p_min, 'p_min'), vec2(p_max, 'p_max'),
+                             vec2(uv_min, 'uv_min'), vec2(uv_max, 'uv_max'), _u32(col),
+                             float(_num(rounding, 'rounding')), _flags(flags))
+
+    @fn
     def AddText(dl, a, b, c, d=None, e=None, f=None):
         # AddText(pos, col, text) or AddText(font, font_size, pos, col, text [, wrap_width])
         if _is_table(a):

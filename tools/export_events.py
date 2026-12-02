@@ -9,7 +9,7 @@ import re
 from export_dynamis import Source, data_roots, lua, merge_patch, table_after, without_comments
 
 
-PINNED_REF = '978502097031e587dbc618392cc8b868e3cbe3ab'
+PINNED_REF = 'bad97fd68132cbece5083f75a51b892dc6915b28'
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'momentum/data/event_rules.lua'
 ASSAULT_ENTRANCES = {
@@ -399,11 +399,16 @@ def build(source):
         enm_npcs.setdefault(zones[folder.upper()], {})[npc_ids(source, roots, folder)[name]] = {
             'name': name, 'events': {int(intro): True, int(repeat): True}, 'options': {key: key for key in enm_groups}}
     limbus = source.read('scripts/globals/limbus.lua')
-    sagheera = source.read('scripts/zones/Port_Jeuno/npcs/Sagheera.lua')
+    sagheera = without_comments(source.read('scripts/zones/Port_Jeuno/npcs/Sagheera.lua'))
     assert "player:setCharVar('Cosmo_Cleanse_TIME', GetSystemTime())" in limbus
-    assert 'and 3600 or 72000' in sagheera
+    if ('return lastCosmoTime - xi.time.VANADIEL_EPOCH - eventOffset' not in sagheera
+            or 'player:startEvent(310, menu, arg3, arg4, gil, cosmoTime, 1, hasCosmoCleanse, storedABCs)' not in sagheera):
+        raise ValueError('Sagheera Limbus timer encoding changed.')
+    limbus_seconds = integer(sagheera, 'cosmoWaitTime')
+    epoch = integer(without_comments(source.read('scripts/enum/time.lua')), 'VANADIEL_EPOCH')
+    limbus_time_base = epoch + integer(sagheera, 'eventOffset')
     cooldowns = {'enm': {'duration': enm_seconds, 'trigger': 'key_item_obtained', 'scope': 'character'},
-                 'limbus': {'duration': 72000, 'trigger': 'battlefield_entry', 'scope': 'character'}}
+                 'limbus': {'duration': limbus_seconds, 'trigger': 'battlefield_entry', 'scope': 'character'}}
     dynamis = source.read('scripts/globals/dynamis/dyna_lockout.lua')
     assert "getAccountVar('[DYNA]lockout')" in dynamis and 'local lockoutInHours = 72' in dynamis
     registration = source.read('scripts/globals/dynamis/dynamis_system.lua')
@@ -459,7 +464,8 @@ def build(source):
               'seal_items': seal_items, 'seal_retrieval': seal_retrieval,
               'key_items': {key: key_items[key] for key in sorted(set(ENM_KEYS) | {'COSMO_CLEANSE', 'RED_CARD', 'BLACK_CARD', 'WHITE_CARD', 'IMPERIAL_ARMY_ID_TAG'}) if key in key_items},
               'npcs': {'shami': shami_events,
-                       'sagheera': {'zone': zones['PORT_JEUNO'], 'id': npc_ids(source, roots, 'Port_Jeuno')['Sagheera'], 'event': 310},
+                       'sagheera': {'zone': zones['PORT_JEUNO'], 'id': npc_ids(source, roots, 'Port_Jeuno')['Sagheera'],
+                                    'event': 310, 'time_base': limbus_time_base, 'ready_flag': integer(sagheera, 'cosmoReady')},
                        'rytaal': {'zone': zones['AHT_URHGAN_WHITEGATE'], 'id': npc_ids(source, roots, 'Aht_Urhgan_Whitegate')['Rytaal'], 'event': 268}}}
     used_key_items = set(result['key_items'].values())
     for zone in areas.values():
@@ -468,8 +474,8 @@ def build(source):
             for group in battle.get('key_item_options', []):
                 used_key_items.update(group)
     result['key_item_names'] = {value: pretty(name).replace('Cosmo Cleanse', 'Cosmo-Cleanse') for name, value in key_items.items() if value in used_key_items}
-    basic = numbers(table_after(source.read('scripts/enum/msg.lua'), r'xi\.msg\.basic'))
-    result['basic_messages'] = {'TIME_LEFT': basic['TIME_LEFT']}
+    basic = source.yaml('data/enums/msg_basic.yaml')['values']
+    result['basic_messages'] = {'TIME_LEFT': basic['time_left']}
     result['source_sha256'] = {path: hashlib.sha256(text.encode('utf8')).hexdigest() for path, text in sorted(source.texts.items())}
     return result
 
